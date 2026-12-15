@@ -10,7 +10,7 @@
 static long g_cases, g_bad, g_nan, g_wrap; static const char *g_cur; static long g_curbad, g_curcases;
 static void begin(const char *n) { g_cur = n; g_curbad = g_curcases = 0; }
 static void end(void) { printf("%-40s %9ld cases %6ld mismatches\n", g_cur, g_curcases, g_curbad); }
-#define SHOW 4
+static int SHOW = 4;
 #define BAD(...) do { g_bad++; g_curbad++; if (g_curbad <= SHOW) { printf("  MISMATCH %s: ", g_cur); printf(__VA_ARGS__); printf("\n"); } } while (0)
 #define CASE() do { g_cases++; g_curcases++; } while (0)
 
@@ -133,9 +133,12 @@ extern void run_runtime_tests(void(*begin)(const char*), void(*end)(void), void(
 static void rt_bad(const char *m) { g_bad++; g_curbad++; if (g_curbad <= SHOW) printf("  MISMATCH %s: %s\n", g_cur, m); }
 static void rt_case(void) { CASE(); }
 
+extern int fn_child_main(int, char **);
 int main(int argc, char **argv) {
+    { int rc = fn_child_main(argc, argv); if (rc >= 0) return rc; }
     @autoreleasepool {
         setvbuf(stdout, NULL, _IOLBF, 0);
+        if (getenv("FN_DIFF_SHOW")) SHOW = atoi(getenv("FN_DIFF_SHOW"));
         printf("Foundation function differential test: Apple vs ours (pear_ prefix)\n");
         geometry(); strings();
         run_runtime_tests(begin, end, rt_bad, rt_case);
