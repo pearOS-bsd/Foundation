@@ -48,9 +48,14 @@ extern NSString * apple_NSTemporaryDirectory(void) __asm("_NSTemporaryDirectory"
 extern NSString * apple_NSOpenStepRootDirectory(void) __asm("_NSOpenStepRootDirectory");
 extern NSArray<NSString *> * apple_NSSearchPathForDirectoriesInDomains(NSSearchPathDirectory d, NSSearchPathDomainMask m, BOOL e) __asm("_NSSearchPathForDirectoriesInDomains");
 extern NSString * apple_NSUserName(void) __asm("_NSUserName");
+extern NSString * apple_NSFileTypeForHFSTypeCode(unsigned int c) __asm("_NSFileTypeForHFSTypeCode");
+extern NSString * apple_NSHFSTypeOfFile(NSString *p) __asm("_NSHFSTypeOfFile");
+extern void * apple_NSZoneMalloc(NSZone *z, NSUInteger n) __asm("_NSZoneMalloc");
+extern void apple_NSZoneFree(NSZone *z, void *p) __asm("_NSZoneFree");
 extern NSString * apple_NSFullUserName(void) __asm("_NSFullUserName");
 extern void apple_NSLog(NSString *, ...) __asm("_NSLog");
 extern void apple_NSLogv(NSString *, va_list) __asm("_NSLogv");
+extern const int64_t apple_NSURLSessionTransferSizeUnknown __asm("_NSURLSessionTransferSizeUnknown");
 extern const NSPoint apple_NSZeroPoint __asm("_NSZeroPoint");
 extern const NSSize apple_NSZeroSize __asm("_NSZeroSize");
 extern const NSRect apple_NSZeroRect __asm("_NSZeroRect");
@@ -134,8 +139,8 @@ extern NSString *const apple_NSUndoManagerWillRedoChangeNotification __asm("_NSU
 extern NSString *const apple_NSUndoManagerWillUndoChangeNotification __asm("_NSUndoManagerWillUndoChangeNotification"); extern NSString *const pear_NSUndoManagerWillUndoChangeNotification;
 extern NSString *const apple_NSUserDefaultsDidChangeNotification __asm("_NSUserDefaultsDidChangeNotification"); extern NSString *const pear_NSUserDefaultsDidChangeNotification;
 
-__attribute__((visibility("default"))) unsigned long long pear_interpose_hits[40];
-static const char *const kNames[] = {"NSEqualPoints", "NSEqualSizes", "NSEqualRects", "NSIsEmptyRect", "NSInsetRect", "NSOffsetRect", "NSIntegralRect", "NSIntegralRectWithOptions", "NSUnionRect", "NSIntersectionRect", "NSDivideRect", "NSContainsRect", "NSIntersectsRect", "NSPointInRect", "NSMouseInRect", "NSStringFromPoint", "NSStringFromSize", "NSStringFromRect", "NSPointFromString", "NSSizeFromString", "NSRectFromString", "NSStringFromRange", "NSRangeFromString", "NSUnionRange", "NSIntersectionRange", "NSStringFromSelector", "NSSelectorFromString", "NSStringFromClass", "NSClassFromString", "NSStringFromProtocol", "NSProtocolFromString", "NSHomeDirectory", "NSHomeDirectoryForUser", "NSTemporaryDirectory", "NSOpenStepRootDirectory", "NSSearchPathForDirectoriesInDomains", "NSUserName", "NSFullUserName", "NSLog", "NSLogv"};
+__attribute__((visibility("default"))) unsigned long long pear_interpose_hits[44];
+static const char *const kNames[] = {"NSEqualPoints", "NSEqualSizes", "NSEqualRects", "NSIsEmptyRect", "NSInsetRect", "NSOffsetRect", "NSIntegralRect", "NSIntegralRectWithOptions", "NSUnionRect", "NSIntersectionRect", "NSDivideRect", "NSContainsRect", "NSIntersectsRect", "NSPointInRect", "NSMouseInRect", "NSStringFromPoint", "NSStringFromSize", "NSStringFromRect", "NSPointFromString", "NSSizeFromString", "NSRectFromString", "NSStringFromRange", "NSRangeFromString", "NSUnionRange", "NSIntersectionRange", "NSStringFromSelector", "NSSelectorFromString", "NSStringFromClass", "NSClassFromString", "NSStringFromProtocol", "NSProtocolFromString", "NSHomeDirectory", "NSHomeDirectoryForUser", "NSTemporaryDirectory", "NSOpenStepRootDirectory", "NSSearchPathForDirectoriesInDomains", "NSUserName", "NSFileTypeForHFSTypeCode", "NSHFSTypeOfFile", "NSZoneMalloc", "NSZoneFree", "NSFullUserName", "NSLog", "NSLogv"};
 #define HIT(i) (__atomic_fetch_add(&pear_interpose_hits[i], 1, __ATOMIC_RELAXED))
 #define INTERPOSE(rep, orig) __attribute__((used)) static struct { const void *r, *o; } _ip_##rep __attribute__((section("__DATA,__interpose"))) = { (const void *)&rep, (const void *)&orig };
 static BOOL wrap_NSEqualPoints(NSPoint a, NSPoint b) { HIT(0); return pear_NSEqualPoints(a, b); }
@@ -212,12 +217,21 @@ static NSArray<NSString *> * wrap_NSSearchPathForDirectoriesInDomains(NSSearchPa
 INTERPOSE(wrap_NSSearchPathForDirectoriesInDomains, apple_NSSearchPathForDirectoriesInDomains)
 static NSString * wrap_NSUserName(void) { HIT(36); return pear_NSUserName(); }
 INTERPOSE(wrap_NSUserName, apple_NSUserName)
-static NSString * wrap_NSFullUserName(void) { HIT(37); return pear_NSFullUserName(); }
+static NSString * wrap_NSFileTypeForHFSTypeCode(unsigned int c) { HIT(37); return pear_NSFileTypeForHFSTypeCode(c); }
+INTERPOSE(wrap_NSFileTypeForHFSTypeCode, apple_NSFileTypeForHFSTypeCode)
+static NSString * wrap_NSHFSTypeOfFile(NSString *p) { HIT(38); return pear_NSHFSTypeOfFile(p); }
+INTERPOSE(wrap_NSHFSTypeOfFile, apple_NSHFSTypeOfFile)
+static void * wrap_NSZoneMalloc(NSZone *z, NSUInteger n) { HIT(39); return pear_NSZoneMalloc(z, n); }
+INTERPOSE(wrap_NSZoneMalloc, apple_NSZoneMalloc)
+static void wrap_NSZoneFree(NSZone *z, void *p) { HIT(40); pear_NSZoneFree(z, p); }
+INTERPOSE(wrap_NSZoneFree, apple_NSZoneFree)
+static NSString * wrap_NSFullUserName(void) { HIT(41); return pear_NSFullUserName(); }
 INTERPOSE(wrap_NSFullUserName, apple_NSFullUserName)
-static void wrap_NSLog(NSString *f, ...) { HIT(38); va_list ap; va_start(ap, f); pear_NSLogv(f, ap); va_end(ap); }
+static void wrap_NSLog(NSString *f, ...) { HIT(42); va_list ap; va_start(ap, f); pear_NSLogv(f, ap); va_end(ap); }
 INTERPOSE(wrap_NSLog, apple_NSLog)
-static void wrap_NSLogv(NSString *f, va_list ap) { HIT(39); pear_NSLogv(f, ap); }
+static void wrap_NSLogv(NSString *f, va_list ap) { HIT(43); pear_NSLogv(f, ap); }
 INTERPOSE(wrap_NSLogv, apple_NSLogv)
+INTERPOSE(pear_NSURLSessionTransferSizeUnknown, apple_NSURLSessionTransferSizeUnknown)
 INTERPOSE(pear_NSZeroPoint, apple_NSZeroPoint)
 INTERPOSE(pear_NSZeroSize, apple_NSZeroSize)
 INTERPOSE(pear_NSZeroRect, apple_NSZeroRect)

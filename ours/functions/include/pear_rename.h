@@ -63,6 +63,11 @@
 #define NSSearchPathForDirectoriesInDomains PEAR_NAME(NSSearchPathForDirectoriesInDomains)
 #define NSUserName PEAR_NAME(NSUserName)
 #define NSFullUserName PEAR_NAME(NSFullUserName)
+#define NSFileTypeForHFSTypeCode PEAR_NAME(NSFileTypeForHFSTypeCode)
+#define NSHFSTypeOfFile PEAR_NAME(NSHFSTypeOfFile)
+#define NSZoneMalloc PEAR_NAME(NSZoneMalloc)
+#define NSZoneFree PEAR_NAME(NSZoneFree)
+#define NSURLSessionTransferSizeUnknown PEAR_NAME(NSURLSessionTransferSizeUnknown)
 #define NSLog PEAR_NAME(NSLog)
 #define NSLogv PEAR_NAME(NSLogv)
 #endif

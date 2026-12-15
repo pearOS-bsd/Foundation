@@ -7,6 +7,9 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include "pear_decl.h"
+#ifdef __APPLE__
+#include <sys/xattr.h>
+#endif
 
 static void (*T_begin)(const char *); static void (*T_end)(void); static void (*T_bad)(const char *); static void (*T_case)(void);
 static void bad(NSString *fmt, ...) NS_FORMAT_FUNCTION(1, 2);
@@ -100,6 +103,25 @@ void run_runtime_tests(void(*b)(const char*), void(*e)(void), void(*bd)(const ch
         NSString *tmpFix = nil; (void)tmpFix;
 #endif
         if (![a isEqualToString:o]) bad(@"env [%@]:\n--- apple\n%@--- ours\n%@", envs[i], a, o); }
+    T_end();
+
+    T_begin("HFS type codes, NSHFSTypeOfFile, zones");
+    for (unsigned long long i = 0; i < 70000; i++) { T_case();
+        unsigned int code = i < 65536 ? (unsigned int)(i * 65537u) : arc4random();
+        if (!same(NSFileTypeForHFSTypeCode(code), pear_NSFileTypeForHFSTypeCode(code))) bad(@"NSFileTypeForHFSTypeCode(%08x): apple [%@] ours [%@]", code, NSFileTypeForHFSTypeCode(code), pear_NSFileTypeForHFSTypeCode(code)); }
+#ifdef __APPLE__
+    {   NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:@"pear-hfs-diff"]; [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+        NSString *f = [dir stringByAppendingPathComponent:@"f"]; [@"x" writeToFile:f atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        unsigned char codes[][4] = {{'T','E','X','T'}, {0,0,0,0}, {0xff,0xfe,0x80,1}, {'A','P','P','L'}, {0x7f,0x20,0x9f,0xa0}};
+        for (int i = 0; i < 6; i++) { T_case(); if (i < 5) { unsigned char fi[32] = {0}; memcpy(fi, codes[i], 4); setxattr(f.fileSystemRepresentation, "com.apple.FinderInfo", fi, 32, 0, 0); } else removexattr(f.fileSystemRepresentation, "com.apple.FinderInfo", 0);
+            if (!same(NSHFSTypeOfFile(f), pear_NSHFSTypeOfFile(f))) bad(@"NSHFSTypeOfFile case %d: apple %@ ours %@", i, NSHFSTypeOfFile(f), pear_NSHFSTypeOfFile(f)); }
+        NSArray *paths = @[dir, @"/nonexistent", @"", @"/etc/hosts", @"/bin/ls", @"/Applications", @"/"];
+        for (NSString *p in paths) { T_case(); if (!same(NSHFSTypeOfFile(p), pear_NSHFSTypeOfFile(p))) bad(@"NSHFSTypeOfFile(%@)", p); }
+        T_case(); if (!same(NSHFSTypeOfFile(nil), pear_NSHFSTypeOfFile(nil))) bad(@"NSHFSTypeOfFile(nil)");
+        [[NSFileManager defaultManager] removeItemAtPath:dir error:nil]; }
+#endif
+    { T_case(); void *p = pear_NSZoneMalloc(NULL, 64); if (!p) bad(@"NSZoneMalloc"); else { memset(p, 1, 64); pear_NSZoneFree(NULL, p); }
+      T_case(); extern const int64_t pear_NSURLSessionTransferSizeUnknown; if (pear_NSURLSessionTransferSizeUnknown != NSURLSessionTransferSizeUnknown) bad(@"NSURLSessionTransferSizeUnknown"); }
     T_end();
 
     T_begin("NSString constants (name and value)");

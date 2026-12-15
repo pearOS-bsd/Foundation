@@ -23,3 +23,5 @@ NSString *pear_NSTemporaryDirectory(void); NSString *pear_NSOpenStepRootDirector
 NSArray<NSString *> *pear_NSSearchPathForDirectoriesInDomains(NSSearchPathDirectory, NSSearchPathDomainMask, BOOL);
 NSString *pear_NSUserName(void); NSString *pear_NSFullUserName(void);
 void pear_NSLog(NSString *, ...); void pear_NSLogv(NSString *, va_list);
+NSString *pear_NSFileTypeForHFSTypeCode(unsigned int); NSString *pear_NSHFSTypeOfFile(NSString *);
+void *pear_NSZoneMalloc(NSZone *, NSUInteger); void pear_NSZoneFree(NSZone *, void *); extern const int64_t pear_NSURLSessionTransferSizeUnknown;
