@@ -22,6 +22,8 @@ int main(void) {
             printf("method -[NSProcessInfo processName] image %s\n", img((const void *)class_getMethodImplementation(object_getClass([NSProcessInfo processInfo]), @selector(processName))));
             printf("method -[NSProcessInfo physicalMemory] image %s\n", img((const void *)class_getMethodImplementation(object_getClass([NSProcessInfo processInfo]), @selector(physicalMemory))));
             printf("result processInfo %s %d %s\n", [NSProcessInfo processInfo].processName.UTF8String, [NSProcessInfo processInfo].processorCount > 0, [NSProcessInfo processInfo].operatingSystemVersionString.UTF8String);
+            printf("method +[NSPropertyListSerialization propertyListWithData:...] image %s\n", img((const void *)class_getMethodImplementation(object_getClass(NSClassFromString(@"NSPropertyListSerialization")), @selector(propertyListWithData:options:format:error:))));
+            { NSData *d = [NSPropertyListSerialization dataWithPropertyList:@{@"a": @[@1, @"two"]} format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL]; NSPropertyListFormat f; id r = [NSPropertyListSerialization propertyListWithData:d options:0 format:&f error:NULL]; printf("result plist %lu bytes format %ld %s\n", (unsigned long)d.length, (long)f, [[r description] stringByReplacingOccurrencesOfString:@"\n" withString:@" "].UTF8String); }
             printf("result handler class %s\n", object_getClassName([NSAssertionHandler currentHandler]));
         }
         for (int i = 0; i < 4; i++) printf("symbol %-38s image %s\n", nm[i], img(fns[i]));

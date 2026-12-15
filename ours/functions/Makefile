@@ -20,6 +20,6 @@ clean:
 # dylib for DYLD_INSERT_LIBRARIES on macOS: ours, bound over Apple's by dyld interposing
 .PHONY: interpose
 interpose: build/libpearFoundationFunctions.dylib
-build/libpearFoundationFunctions.dylib: ../classes/src/NSAssertionHandler.m ../classes/src/NSProcessInfo.m ../classes/src/NSUUID.m $(SRC) $(wildcard src/*.inc) interpose/pear_interpose.m include/pear_rename.h test/pear_decl.h
+build/libpearFoundationFunctions.dylib: ../classes/src/NSAssertionHandler.m ../classes/src/NSProcessInfo.m ../classes/src/NSUUID.m ../classes/src/NSPropertyListSerialization.m $(SRC) $(wildcard src/*.inc) interpose/pear_interpose.m include/pear_rename.h test/pear_decl.h
 	@mkdir -p build
-	$(CC) $(OBJCFLAGS) -dynamiclib -DPEAR_FN_PREFIX=pear_ -DPEAR_CLASS_PREFIX=PF -Iinclude -Itest -I../classes/include -I../classes/src -install_name @rpath/libpearFoundationFunctions.dylib -o $@ $(SRC) ../classes/src/NSAssertionHandler.m ../classes/src/NSProcessInfo.m ../classes/src/NSUUID.m interpose/pear_interpose.m $(FOUNDATION_LDFLAGS)
+	$(CC) $(OBJCFLAGS) -dynamiclib -DPEAR_FN_PREFIX=pear_ -DPEAR_CLASS_PREFIX=PF -Iinclude -Itest -I../classes/include -I../classes/src -install_name @rpath/libpearFoundationFunctions.dylib -o $@ $(SRC) ../classes/src/NSAssertionHandler.m ../classes/src/NSProcessInfo.m ../classes/src/NSUUID.m ../classes/src/NSPropertyListSerialization.m interpose/pear_interpose.m $(FOUNDATION_LDFLAGS)

@@ -331,6 +331,7 @@ static void install(Class a, const char *ourName, int withMeta) {
 }
 __attribute__((constructor)) static void install_classes(void) {
     install(objc_getClass("NSAssertionHandler"), "PFAssertionHandler", 1);
+    install(objc_getClass("NSPropertyListSerialization"), "PFPropertyListSerialization", 1);   /* class methods over CFPropertyList */
     /* the process info singleton is of a private (Swift) subclass: its methods, not the class methods */
     install(object_getClass([NSProcessInfo processInfo]), "PFProcessInfo", 0);
 }
