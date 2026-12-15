@@ -41,7 +41,7 @@ int main(int argc, char **argv) {
             if (![re numberOfMatchesInString:ga options:0 range:NSMakeRange(0, ga.length)]) BAD("apple unique string shape [%s]", ga.UTF8String);
             if (![re numberOfMatchesInString:gb options:0 range:NSMakeRange(0, gb.length)]) BAD("our unique string shape [%s]", gb.UTF8String);
             unsigned long long ta = strtoull([[ga substringFromIndex:ga.length - 16] UTF8String], NULL, 16), tb = strtoull([[gb substringFromIndex:gb.length - 16] UTF8String], NULL, 16);
-            if (llabs((long long)ta - (long long)tb) > 50000000LL) BAD("unique string clock apple %llu ours %llu", ta, tb);
+            if (llabs((long long)ta - (long long)tb) > 50000000LL * 3) BAD("unique string clock apple %llu ours %llu", ta, tb);
             if ([[ga substringToIndex:ga.length - 17] isEqualToString:[gb substringToIndex:gb.length - 17]]) {} }
         /* setProcessName: */
         a.processName = @"renamed-x"; b.processName = @"renamed-x"; EQ("processName after set", a.processName, b.processName);

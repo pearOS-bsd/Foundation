@@ -49,6 +49,15 @@ static void loadVersion(void) {
         gVerString = [NSString stringWithFormat:@"Version %@ (Build %@)", ver ?: @"0", build ?: @"0"];
     });
 }
+/* the clock behind globallyUniqueString: raw mach_absolute_time ticks (not nanoseconds: on Apple
+ * silicon the tick is 125/3 ns, seen on the CI runner) */
+static unsigned long long rawTicks(void) {
+#ifdef __APPLE__
+    return mach_absolute_time();
+#else
+    struct timespec ts; clock_gettime(CLOCK_UPTIME, &ts); return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
+#endif
+}
 static unsigned long long nowNs(void) {
 #ifdef __APPLE__
     static mach_timebase_info_data_t tb; if (!tb.denom) mach_timebase_info(&tb);
@@ -92,7 +101,7 @@ static unsigned long long nowNs(void) {
     }
     return d;
 }
-- (NSString *)hostName { char b[256]; if (gethostname(b, sizeof b) != 0) return @"localhost"; b[255] = 0; return [NSString stringWithUTF8String:b]; }
+- (NSString *)hostName { char b[256]; if (gethostname(b, sizeof b) != 0) return @"localhost"; b[255] = 0; return [[NSString stringWithUTF8String:b] lowercaseString]; }   /* Apple lower-cases it (seen on the CI runner) */
 - (NSString *)processName {
     if (gName) return gName;
     NSArray *a = [self arguments];
@@ -101,7 +110,7 @@ static unsigned long long nowNs(void) {
 - (void)setProcessName:(NSString *)n { gName = [n copy]; }
 - (int)processIdentifier { return (int)getpid(); }
 - (NSString *)globallyUniqueString {
-    return [NSString stringWithFormat:@"%@-%d-%016llX", [[NSUUID UUID] UUIDString], (int)getpid(), nowNs()];
+    return [NSString stringWithFormat:@"%@-%d-%016llX", [[NSUUID UUID] UUIDString], (int)getpid(), rawTicks()];
 }
 - (NSOperatingSystemVersion)operatingSystemVersion { loadVersion(); return gVer; }
 - (NSString *)operatingSystemVersionString { loadVersion(); return gVerString; }
