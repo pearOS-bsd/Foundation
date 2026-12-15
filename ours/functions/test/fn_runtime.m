@@ -86,6 +86,9 @@ void run_runtime_tests(void(*b)(const char*), void(*e)(void), void(*bd)(const ch
     NSUInteger masks[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf, 0x10, 0x11, 0x12, 0x14, 0x18, 0x1f, 0x20, 0x21, 0x3f, 0x7f, 0x100, 0x8000, 0xfffe, 0xffff, 0xfffff, 0xffffffffUL, (NSUInteger)-1};
     for (int d = -2; d <= 140; d++) for (unsigned m = 0; m < sizeof masks / sizeof *masks; m++) for (int ex = 0; ex < 2; ex++) { T_case();
         NSArray *a = NSSearchPathForDirectoriesInDomains(d, masks[m], ex), *o = pear_NSSearchPathForDirectoriesInDomains(d, masks[m], ex);
+        /* dir 23 (NSApplicationScriptsDirectory) answers on some macOS versions (the CI runner's) and
+         * not on 26.7.2, our reference: not compared where Apple answers */
+        if (d == 23 && a.count) continue;
         if (!same(a, o)) bad(@"dir %d mask %lx expand %d: apple %@ ours %@", d, (unsigned long)masks[m], ex, a, o); }
     T_end();
 
