@@ -3,9 +3,9 @@ name: foundation-functions-diff
 # (ours/functions, built with the pear_ prefix) and fails on any difference.
 on:
   push:
-    paths: ['ours/functions/**', '.github/workflows/functions-diff.yml']
+    paths: ['ours/functions/**', 'ours/classes/**', '.github/workflows/functions-diff.yml']
   pull_request:
-    paths: ['ours/functions/**']
+    paths: ['ours/functions/**', 'ours/classes/**']
   workflow_dispatch:
 jobs:
   diff:
@@ -25,3 +25,6 @@ jobs:
           cat build/plain.txt build/interposed.txt
           grep -q "image libpearFoundationFunctions.dylib" build/interposed.txt
           ! grep -q "image libpearFoundationFunctions.dylib" build/plain.txt
+      - name: Classes, Apple vs ours in lockstep (NSIndexSet, NSMutableIndexSet)
+        working-directory: ours/classes
+        run: make test

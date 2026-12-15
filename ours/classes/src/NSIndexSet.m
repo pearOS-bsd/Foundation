@@ -284,21 +284,44 @@ static void pfRemoveRange(NSIndexSet *s, NSRange rem) {
     NSMutableIndexSet *m = [[NSMutableIndexSet alloc] initWithIndexSet:self];
     return m;
 }
+/* Archive format (observed): NSRangeCount; one range as NSLocation + NSLength; more than one
+ * as NSRangeData, an NSMutableData of LEB128 (7 bits per byte, low first) location, length pairs. */
 + (BOOL)supportsSecureCoding { return YES; }
 - (void)encodeWithCoder:(NSCoder *)c {
-    [c encodeInteger:(NSInteger)_n forKey:@"NS.rangecount"];
-    for (NSUInteger i = 0; i < _n; i++) {
-        [c encodeInteger:(NSInteger)_r[i].location forKey:[NSString stringWithFormat:@"NS.range%lu.location", (unsigned long)i]];
-        [c encodeInteger:(NSInteger)_r[i].length forKey:[NSString stringWithFormat:@"NS.range%lu.length", (unsigned long)i]];
+    [c encodeInteger:(NSInteger)_n forKey:@"NSRangeCount"];
+    if (_n == 1) {
+        [c encodeInteger:(NSInteger)_r[0].location forKey:@"NSLocation"];
+        [c encodeInteger:(NSInteger)_r[0].length forKey:@"NSLength"];
+    } else if (_n > 1) {
+        NSMutableData *d = [NSMutableData data];
+        for (NSUInteger i = 0; i < _n; i++) {
+            NSUInteger v[2] = {_r[i].location, _r[i].length};
+            for (int k = 0; k < 2; k++) {
+                NSUInteger x = v[k];
+                do { unsigned char b = x & 0x7f; x >>= 7; if (x) b |= 0x80; [d appendBytes:&b length:1]; } while (x);
+            }
+        }
+        [c encodeObject:d forKey:@"NSRangeData"];
     }
 }
 - (instancetype)initWithCoder:(NSCoder *)c {
     self = [super init];
     if (!self) return nil;
-    NSInteger n = [c decodeIntegerForKey:@"NS.rangecount"];
-    for (NSInteger i = 0; i < n; i++)
-        pfAddRange(self, NSMakeRange((NSUInteger)[c decodeIntegerForKey:[NSString stringWithFormat:@"NS.range%ld.location", (long)i]],
-                                     (NSUInteger)[c decodeIntegerForKey:[NSString stringWithFormat:@"NS.range%ld.length", (long)i]]));
+    NSInteger n = [c decodeIntegerForKey:@"NSRangeCount"];
+    if (n == 1) {
+        pfAddRange(self, NSMakeRange((NSUInteger)[c decodeIntegerForKey:@"NSLocation"], (NSUInteger)[c decodeIntegerForKey:@"NSLength"]));
+    } else if (n > 1) {
+        NSData *d = [c decodeObjectOfClass:[NSData class] forKey:@"NSRangeData"];
+        const unsigned char *p = d.bytes; NSUInteger len = d.length, pos = 0;
+        for (NSInteger i = 0; i < n && pos < len; i++) {
+            NSUInteger v[2] = {0, 0};
+            for (int k = 0; k < 2; k++) {
+                int shift = 0;
+                while (pos < len) { unsigned char b = p[pos++]; v[k] |= (NSUInteger)(b & 0x7f) << shift; shift += 7; if (!(b & 0x80)) break; }
+            }
+            pfAddRange(self, NSMakeRange(v[0], v[1]));
+        }
+    }
     return self;
 }
 - (NSString *)description {

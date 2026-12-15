@@ -24,6 +24,20 @@ static NSString *norm(NSString *d) {   /* class name and address out of descript
 }
 static NSString *exc(NSException *e) { return e ? [NSString stringWithFormat:@"%@: %@", e.name, norm(e.reason ?: @"")] : @"-"; }
 
+static NSData *archive(id o, BOOL secure) {
+    NSKeyedArchiver *a = [[NSKeyedArchiver alloc] initRequiringSecureCoding:secure];
+    a.outputFormat = NSPropertyListXMLFormat_v1_0;
+    [a setClassName:@"NSIndexSet" forClass:[PFIndexSet class]];
+    [a setClassName:@"NSMutableIndexSet" forClass:[PFMutableIndexSet class]];
+    [a encodeObject:o forKey:@"root"]; [a finishEncoding];
+    return a.encodedData;
+}
+static id unarchiveAs(NSData *d, Class setCls, Class mutCls) {
+    NSKeyedUnarchiver *u = [[NSKeyedUnarchiver alloc] initForReadingFromData:d error:nil];
+    u.requiresSecureCoding = NO;
+    [u setClass:setCls forClassName:@"NSIndexSet"]; [u setClass:mutCls forClassName:@"NSMutableIndexSet"];
+    id r = [u decodeObjectForKey:@"root"]; [u finishDecoding]; return r;
+}
 static NSUInteger pickIndex(void) {   /* queries: indexes at or above NSNotFound behave oddly in Apple (wrap-around); not compared */
     int k = rand() % 20;
     if (k == 0) return NSNotFound - 1; if (k == 1) return NSNotFound - 2; if (k == 2) return 0;
@@ -154,6 +168,10 @@ int main(int argc, char **argv) {
                 BOTH("isEqualToIndexSet", B([a isEqualToIndexSet:a2]), B([b isEqualToIndexSet:b2]));
                 BOTH("containsIndexes", B([a containsIndexes:a2]), B([b containsIndexes:b2]));
                 BOTH("isEqual", B([a isEqual:a2]), B([b isEqual:b2]));
+                BOTH("archive bytes (plist)", [[NSString alloc] initWithData:archive(a, YES) encoding:NSUTF8StringEncoding], [[NSString alloc] initWithData:archive(b, YES) encoding:NSUTF8StringEncoding]);
+                BOTH("ours decodes Apple's archive", ranges(unarchiveAs(archive(a, YES), [PFIndexSet class], [PFMutableIndexSet class])), ranges(a));
+                BOTH("Apple decodes our archive", ranges(unarchiveAs(archive(b, YES), [NSIndexSet class], [NSMutableIndexSet class])), ranges(b));
+                BOTH("decoded class", NSStringFromClass([unarchiveAs(archive(a, YES), [PFIndexSet class], [PFMutableIndexSet class]) class]), @"PFMutableIndexSet");
                 BOTH("copy ranges", ranges([a copy]), ranges([b copy]));
                 BOTH("mutableCopy ranges", ranges([a mutableCopy]), ranges([b mutableCopy]));
                 BOTH("class of copy", [norm(NSStringFromClass([[a copy] class]))  stringByReplacingOccurrencesOfString:@"__" withString:@""], [norm(NSStringFromClass([[b copy] class]))  stringByReplacingOccurrencesOfString:@"__" withString:@""]);
