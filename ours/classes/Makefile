@@ -3,12 +3,13 @@ CC ?= clang
 OBJCFLAGS ?= -fobjc-arc -Wall -Wno-deprecated-declarations -g -O1
 FOUNDATION_LDFLAGS ?= -framework Foundation
 .PHONY: test clean
-test: build/class_diff build/affine_diff build/uuid_diff build/assert_diff build/procinfo_diff
+test: build/class_diff build/affine_diff build/uuid_diff build/assert_diff build/procinfo_diff build/notif_diff
 	./build/class_diff
 	./build/affine_diff
 	./build/uuid_diff
 	./build/assert_diff
 	./build/procinfo_diff aa "b c"
+	./build/notif_diff
 build/class_diff: src/NSIndexSet.m src/NSIndexSet.h include/pear_class_rename.h test/class_diff.m
 	@mkdir -p build
 	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSIndexSet.m test/class_diff.m $(FOUNDATION_LDFLAGS)
@@ -24,5 +25,8 @@ build/assert_diff: src/NSAssertionHandler.m src/NSAssertionHandler.h include/pea
 build/procinfo_diff: src/NSProcessInfo.m src/NSUUID.m src/NSProcessInfo.h include/pear_class_rename.h test/procinfo_diff.m
 	@mkdir -p build
 	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSProcessInfo.m src/NSUUID.m test/procinfo_diff.m $(FOUNDATION_LDFLAGS)
+build/notif_diff: src/NSNotificationCenter.m src/NSNotificationCenter.h include/pear_class_rename.h test/notif_diff.m
+	@mkdir -p build
+	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSNotificationCenter.m test/notif_diff.m $(FOUNDATION_LDFLAGS)
 clean:
 	rm -rf build
