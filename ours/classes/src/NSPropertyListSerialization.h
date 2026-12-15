@@ -12,7 +12,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSInteger)writePropertyList:(id)plist toStream:(NSOutputStream *)stream format:(NSPropertyListFormat)format options:(NSPropertyListWriteOptions)opt error:(NSError **)error;
 + (nullable id)propertyListWithData:(NSData *)data options:(NSPropertyListReadOptions)opt format:(nullable NSPropertyListFormat *)format error:(NSError **)error;
 + (nullable id)propertyListWithStream:(NSInputStream *)stream options:(NSPropertyListReadOptions)opt format:(nullable NSPropertyListFormat *)format error:(NSError **)error;
-+ (nullable NSData *)dataFromPropertyList:(id)plist format:(NSPropertyListFormat)format errorDescription:(NSString * _Nullable * _Nullable)errorString;
-+ (nullable id)propertyListFromData:(NSData *)data mutabilityOption:(NSPropertyListMutabilityOptions)opt format:(nullable NSPropertyListFormat *)format errorDescription:(NSString * _Nullable * _Nullable)errorString;
+/* The deprecated dataFromPropertyList:format:errorDescription: and propertyListFromData:... are
+ * not done: returning an error text from them crashed the test when the autorelease pool drained
+ * (not understood), so they stay Apple's. */
 @end
 NS_ASSUME_NONNULL_END

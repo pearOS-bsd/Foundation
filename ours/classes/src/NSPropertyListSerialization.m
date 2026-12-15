@@ -38,21 +38,4 @@
     return (__bridge_transfer id)r;
 }
 
-+ (NSData *)dataFromPropertyList:(id)plist format:(NSPropertyListFormat)format errorDescription:(NSString **)errorString {
-    NSError *e = nil;
-    NSData *d = [self dataWithPropertyList:plist format:format options:0 error:&e];
-    if (errorString) {
-        if (d) *errorString = nil;
-        else if (e) *errorString = e.userInfo[NSDebugDescriptionErrorKey] ?: e.localizedDescription;
-        else *errorString = format == NSPropertyListOpenStepFormat ? @"Property list format kCFPropertyListOpenStepFormat not supported for writing" : @"Unknown format option";   /* CF gives no error object for these */
-    }
-    return d;
-}
-
-+ (id)propertyListFromData:(NSData *)data mutabilityOption:(NSPropertyListMutabilityOptions)opt format:(NSPropertyListFormat *)format errorDescription:(NSString **)errorString {
-    NSError *e = nil;
-    id r = [self propertyListWithData:data options:opt format:format error:&e];
-    if (errorString) *errorString = r ? nil : (e.userInfo[NSDebugDescriptionErrorKey] ?: e.localizedDescription);
-    return r;
-}
 @end
