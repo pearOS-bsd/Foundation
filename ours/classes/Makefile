@@ -3,10 +3,14 @@ CC ?= clang
 OBJCFLAGS ?= -fobjc-arc -Wall -Wno-deprecated-declarations -g -O1
 FOUNDATION_LDFLAGS ?= -framework Foundation
 .PHONY: test clean
-test: build/class_diff
+test: build/class_diff build/affine_diff
 	./build/class_diff
+	./build/affine_diff
 build/class_diff: src/NSIndexSet.m src/NSIndexSet.h include/pear_class_rename.h test/class_diff.m
 	@mkdir -p build
 	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSIndexSet.m test/class_diff.m $(FOUNDATION_LDFLAGS)
+build/affine_diff: src/NSAffineTransform.m src/NSAffineTransform.h include/pear_class_rename.h test/affine_diff.m
+	@mkdir -p build
+	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSAffineTransform.m test/affine_diff.m $(FOUNDATION_LDFLAGS)
 clean:
 	rm -rf build

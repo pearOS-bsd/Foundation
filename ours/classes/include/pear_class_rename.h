@@ -13,5 +13,6 @@
 #define PEAR_CCAT(a, b) PEAR_CCAT2(a, b)
 #define NSIndexSet PEAR_CCAT(PEAR_CLASS_PREFIX, IndexSet)
 #define NSMutableIndexSet PEAR_CCAT(PEAR_CLASS_PREFIX, MutableIndexSet)
+#define NSAffineTransform PEAR_CCAT(PEAR_CLASS_PREFIX, AffineTransform)
 #endif
 #endif
