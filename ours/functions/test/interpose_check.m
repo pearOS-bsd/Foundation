@@ -19,6 +19,9 @@ int main(void) {
             printf("method -[NSAssertionHandler handleFailureInFunction:...] image %s\n", img((const void *)class_getMethodImplementation(c, @selector(handleFailureInFunction:file:lineNumber:description:))));
             printf("method +[NSAssertionHandler currentHandler] image %s\n", img((const void *)class_getMethodImplementation(object_getClass(c), @selector(currentHandler))));
             @try { [[NSAssertionHandler currentHandler] handleFailureInFunction:@"f" file:@"x.c" lineNumber:3 description:@"boom %d", 1]; } @catch (NSException *e) { printf("result assert %s %s %s\n", e.name.UTF8String, e.reason.UTF8String, [[e.userInfo description] stringByReplacingOccurrencesOfString:@"\n" withString:@" "].UTF8String); }
+            printf("method -[NSProcessInfo processName] image %s\n", img((const void *)class_getMethodImplementation(object_getClass([NSProcessInfo processInfo]), @selector(processName))));
+            printf("method -[NSProcessInfo physicalMemory] image %s\n", img((const void *)class_getMethodImplementation(object_getClass([NSProcessInfo processInfo]), @selector(physicalMemory))));
+            printf("result processInfo %s %d %s\n", [NSProcessInfo processInfo].processName.UTF8String, [NSProcessInfo processInfo].processorCount > 0, [NSProcessInfo processInfo].operatingSystemVersionString.UTF8String);
             printf("result handler class %s\n", object_getClassName([NSAssertionHandler currentHandler]));
         }
         for (int i = 0; i < 4; i++) printf("symbol %-38s image %s\n", nm[i], img(fns[i]));

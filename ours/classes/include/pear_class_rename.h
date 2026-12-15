@@ -16,5 +16,6 @@
 #define NSAffineTransform PEAR_CCAT(PEAR_CLASS_PREFIX, AffineTransform)
 #define NSUUID PEAR_CCAT(PEAR_CLASS_PREFIX, UUID)
 #define NSAssertionHandler PEAR_CCAT(PEAR_CLASS_PREFIX, AssertionHandler)
+#define NSProcessInfo PEAR_CCAT(PEAR_CLASS_PREFIX, ProcessInfo)
 #endif
 #endif

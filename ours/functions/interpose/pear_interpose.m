@@ -318,10 +318,10 @@ INTERPOSE(pear_NSUserDefaultsDidChangeNotification, apple_NSUserDefaultsDidChang
 /* Stateless classes: Apple's class gets our methods (no instance variables are involved), so
  * Apple's own code and applications run on ours.  Class implementation: ../classes/src. */
 #import <objc/runtime.h>
-static void install(const char *appleName, const char *ourName) {
-    Class a = objc_getClass(appleName), o = objc_getClass(ourName);
+static void install(Class a, const char *ourName, int withMeta) {
+    Class o = objc_getClass(ourName);
     if (!a || !o) return;
-    for (int meta = 0; meta < 2; meta++) {
+    for (int meta = 0; meta < (withMeta ? 2 : 1); meta++) {
         Class from = meta ? object_getClass(o) : o, to = meta ? object_getClass(a) : a;
         unsigned n = 0; Method *ms = class_copyMethodList(from, &n);
         for (unsigned i = 0; i < n; i++)
@@ -329,7 +329,11 @@ static void install(const char *appleName, const char *ourName) {
         free(ms);
     }
 }
-__attribute__((constructor)) static void install_classes(void) { install("NSAssertionHandler", "PFAssertionHandler"); }
+__attribute__((constructor)) static void install_classes(void) {
+    install(objc_getClass("NSAssertionHandler"), "PFAssertionHandler", 1);
+    /* the process info singleton is of a private (Swift) subclass: its methods, not the class methods */
+    install(object_getClass([NSProcessInfo processInfo]), "PFProcessInfo", 0);
+}
 
 __attribute__((destructor)) static void report(void) {
     if (!getenv("PEAR_INTERPOSE_REPORT")) return;

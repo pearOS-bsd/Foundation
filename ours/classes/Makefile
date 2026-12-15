@@ -3,11 +3,12 @@ CC ?= clang
 OBJCFLAGS ?= -fobjc-arc -Wall -Wno-deprecated-declarations -g -O1
 FOUNDATION_LDFLAGS ?= -framework Foundation
 .PHONY: test clean
-test: build/class_diff build/affine_diff build/uuid_diff build/assert_diff
+test: build/class_diff build/affine_diff build/uuid_diff build/assert_diff build/procinfo_diff
 	./build/class_diff
 	./build/affine_diff
 	./build/uuid_diff
 	./build/assert_diff
+	./build/procinfo_diff aa "b c"
 build/class_diff: src/NSIndexSet.m src/NSIndexSet.h include/pear_class_rename.h test/class_diff.m
 	@mkdir -p build
 	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSIndexSet.m test/class_diff.m $(FOUNDATION_LDFLAGS)
@@ -20,5 +21,8 @@ build/uuid_diff: src/NSUUID.m src/NSUUID.h include/pear_class_rename.h test/uuid
 build/assert_diff: src/NSAssertionHandler.m src/NSAssertionHandler.h include/pear_class_rename.h test/assert_diff.m
 	@mkdir -p build
 	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSAssertionHandler.m test/assert_diff.m $(FOUNDATION_LDFLAGS)
+build/procinfo_diff: src/NSProcessInfo.m src/NSUUID.m src/NSProcessInfo.h include/pear_class_rename.h test/procinfo_diff.m
+	@mkdir -p build
+	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSProcessInfo.m src/NSUUID.m test/procinfo_diff.m $(FOUNDATION_LDFLAGS)
 clean:
 	rm -rf build
