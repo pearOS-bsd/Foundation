@@ -3,10 +3,11 @@ CC ?= clang
 OBJCFLAGS ?= -fobjc-arc -Wall -Wno-deprecated-declarations -g -O1
 FOUNDATION_LDFLAGS ?= -framework Foundation
 .PHONY: test clean
-test: build/class_diff build/affine_diff build/uuid_diff
+test: build/class_diff build/affine_diff build/uuid_diff build/assert_diff
 	./build/class_diff
 	./build/affine_diff
 	./build/uuid_diff
+	./build/assert_diff
 build/class_diff: src/NSIndexSet.m src/NSIndexSet.h include/pear_class_rename.h test/class_diff.m
 	@mkdir -p build
 	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSIndexSet.m test/class_diff.m $(FOUNDATION_LDFLAGS)
@@ -16,5 +17,8 @@ build/affine_diff: src/NSAffineTransform.m src/NSAffineTransform.h include/pear_
 build/uuid_diff: src/NSUUID.m src/NSUUID.h include/pear_class_rename.h test/uuid_diff.m
 	@mkdir -p build
 	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSUUID.m test/uuid_diff.m $(FOUNDATION_LDFLAGS)
+build/assert_diff: src/NSAssertionHandler.m src/NSAssertionHandler.h include/pear_class_rename.h test/assert_diff.m
+	@mkdir -p build
+	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSAssertionHandler.m test/assert_diff.m $(FOUNDATION_LDFLAGS)
 clean:
 	rm -rf build

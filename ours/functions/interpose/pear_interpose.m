@@ -315,6 +315,22 @@ INTERPOSE(pear_NSUndoManagerWillRedoChangeNotification, apple_NSUndoManagerWillR
 INTERPOSE(pear_NSUndoManagerWillUndoChangeNotification, apple_NSUndoManagerWillUndoChangeNotification)
 INTERPOSE(pear_NSUserDefaultsDidChangeNotification, apple_NSUserDefaultsDidChangeNotification)
 
+/* Stateless classes: Apple's class gets our methods (no instance variables are involved), so
+ * Apple's own code and applications run on ours.  Class implementation: ../classes/src. */
+#import <objc/runtime.h>
+static void install(const char *appleName, const char *ourName) {
+    Class a = objc_getClass(appleName), o = objc_getClass(ourName);
+    if (!a || !o) return;
+    for (int meta = 0; meta < 2; meta++) {
+        Class from = meta ? object_getClass(o) : o, to = meta ? object_getClass(a) : a;
+        unsigned n = 0; Method *ms = class_copyMethodList(from, &n);
+        for (unsigned i = 0; i < n; i++)
+            class_replaceMethod(to, method_getName(ms[i]), method_getImplementation(ms[i]), method_getTypeEncoding(ms[i]));
+        free(ms);
+    }
+}
+__attribute__((constructor)) static void install_classes(void) { install("NSAssertionHandler", "PFAssertionHandler"); }
+
 __attribute__((destructor)) static void report(void) {
     if (!getenv("PEAR_INTERPOSE_REPORT")) return;
     for (unsigned i = 0; i < sizeof kNames / sizeof *kNames; i++)
