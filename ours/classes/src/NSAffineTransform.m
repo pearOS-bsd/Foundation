@@ -52,7 +52,7 @@ static S mul(S a, S b) {
 }
 - (void)invert {
     CGFloat det = _s.m11 * _s.m22 - _s.m12 * _s.m21;
-    if (fabs(det) < DBL_EPSILON) [NSException raise:NSGenericException format:@"NSAffineTransform: Transform has no inverse"];
+    if (fabs(det) <= DBL_EPSILON) [NSException raise:NSGenericException format:@"NSAffineTransform: Transform has no inverse"];
     S r;
     r.m11 = _s.m22 / det;
     r.m12 = -_s.m12 / det;
