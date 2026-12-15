@@ -2,7 +2,7 @@
 
 Foundation: the NS* classes.  Started in `SDK/foundation` (NSIndexPath, NSNull, NSSortDescriptor) and to be moved here.
 
-**Status: planned** — this repository is empty until the work starts.  It is one piece of a cache of our own for pearOS (see `docs/development/CACHE-LIBRARIES.md` in https://github.com/pearOS-bsd/docs).
+**Status: started** — the first slice is done: the exported C functions and string constants (`ours/functions`, see below).  The classes are still to come.  It is one piece of a cache of our own for pearOS (see `docs/development/CACHE-LIBRARIES.md` in https://github.com/pearOS-bsd/docs).
 
 Source: written from the behaviour of Foundation; swift-corelibs-foundation as a reference.
 
@@ -12,3 +12,10 @@ The survey of the projects these come from: https://github.com/pearOS-bsd/docs/b
 
 ## Our own work
 `ours/` — the classes written back from the decompile (NSIndexPath, NSNull, NSSortDescriptor) with their tests; moved from `SDK/foundation`.
+
+## `ours/functions`: Foundation's C functions and constants, compared with Apple's
+120 of the 136 C-level symbols (functions and data, no classes) that our programs and the Mac application set import from Foundation: geometry and range functions, `NSStringFrom*`/`*FromString`, paths (`NSHomeDirectory`, `NSTemporaryDirectory`, `NSSearchPathForDirectoriesInDomains`), `NSLog`, and 78 string constants.  Written from the behaviour measured on macOS 26.7.2, not from Apple's code.
+
+* `make -C ours/functions test` (macOS): runs the same inputs through Apple's functions and ours in one process and compares bit for bit: 2.78 million cases, 0 differences (listed exceptions: NaN rects, range overflow).  CI: `.github/workflows/functions-diff.yml` on a macOS runner.
+* `make -C ours/functions interpose` builds `libpearFoundationFunctions.dylib`: with `DYLD_INSERT_LIBRARIES` dyld binds Apple's symbols to ours; Apple's own Calculator, Stickies and Font Book run on it (`test/run-app-interposed.sh`).  Nothing in `/System` is changed.
+* Details, the list of Apple behaviours found, what is missing: https://github.com/pearOS-bsd/docs/blob/main/development/FOUNDATION-FUNCTIONS.md
