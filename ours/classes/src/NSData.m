@@ -25,7 +25,7 @@ static NSError *pfCocoaError(int err, NSString *path, BOOL write) {
 /* zeroOk: an empty range is accepted wherever it is (measured for subdataWithRange: and getBytes:range:) */
 static void pfRange2(NSString *sel, NSRange r, NSUInteger len, Class c, BOOL zeroOk, BOOL locationText) {
     if (zeroOk && r.length == 0) return;
-    if (locationText && r.location > len)
+    if (locationText && r.length == 0 && r.location > len)
         [NSException raise:NSRangeException format:@"*** -[%s %@]: location %lu exceeds data length %lu", class_getName(c), sel, (unsigned long)r.location, (unsigned long)len];
     if (r.location > len || r.length > len - r.location)
         [NSException raise:NSRangeException format:@"*** -[%s %@]: range {%lu, %lu} exceeds data length %lu",
