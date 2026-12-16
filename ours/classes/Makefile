@@ -4,14 +4,7 @@ OBJCFLAGS ?= -fobjc-arc -Wall -Wno-deprecated-declarations -g -O1
 FOUNDATION_LDFLAGS ?= -framework Foundation
 .PHONY: test clean
 test: build/class_diff build/affine_diff build/uuid_diff build/assert_diff build/procinfo_diff build/notif_diff build/plist_diff build/data_diff
-	./build/class_diff
-	./build/affine_diff
-	./build/uuid_diff
-	./build/assert_diff
-	./build/procinfo_diff aa "b c"
-	./build/notif_diff
-	./build/plist_diff
-	./build/data_diff
+	@rc=0; for t in class_diff affine_diff uuid_diff assert_diff "procinfo_diff aa \"b c\"" notif_diff plist_diff data_diff; do eval ./build/$$t || { echo "FAILED: $$t"; rc=1; }; done; exit $$rc
 build/class_diff: src/NSIndexSet.m src/NSIndexSet.h include/pear_class_rename.h test/class_diff.m
 	@mkdir -p build
 	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSIndexSet.m test/class_diff.m $(FOUNDATION_LDFLAGS)
