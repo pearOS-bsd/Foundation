@@ -9,7 +9,11 @@ on:
   workflow_dispatch:
 jobs:
   diff:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-latest]   # x86_64 (the Mac VM's architecture) and arm64
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Differential test, Apple vs ours
