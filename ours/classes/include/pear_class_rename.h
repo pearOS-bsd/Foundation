@@ -22,6 +22,9 @@
 #define NSData PEAR_CCAT(PEAR_CLASS_PREFIX, Data)
 #define NSMutableData PEAR_CCAT(PEAR_CLASS_PREFIX, MutableData)
 #endif
+#ifdef PEAR_RENAME_NUMBER
+#define NSNumber PEAR_CCAT(PEAR_CLASS_PREFIX, Number)
+#endif
 #define NSAssertionHandler PEAR_CCAT(PEAR_CLASS_PREFIX, AssertionHandler)
 #define NSProcessInfo PEAR_CCAT(PEAR_CLASS_PREFIX, ProcessInfo)
 #define NSPropertyListSerialization PEAR_CCAT(PEAR_CLASS_PREFIX, PropertyListSerialization)
