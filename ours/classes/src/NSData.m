@@ -73,7 +73,10 @@ static const char b64tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
     int e = cp ? errno : ENOENT;
     struct stat st;
     if (fd >= 0 && fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) { close(fd); fd = -1; e = EISDIR; }
-    if (fd < 0) { if (err) *err = pfCocoaError(e, path, NO); return nil; }
+    if (fd < 0) {
+        if (err) *err = path.length ? pfCocoaError(e, path, NO) : [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadInvalidFileNameError userInfo:nil];   /* the empty name: 258, nothing in userInfo (measured) */
+        return nil;
+    }
     NSUInteger cap = 4096, n = 0; uint8_t *buf = malloc(cap);
     for (;;) {
         if (n == cap) { cap *= 2; buf = realloc(buf, cap); }
