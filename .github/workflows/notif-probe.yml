@@ -1,0 +1,20 @@
+name: notif-probe
+# Short probe: NSNotification isEqual, Apple vs ours, on both architectures.
+on:
+  push:
+    paths: ['.github/workflows/notif-probe.yml']
+  workflow_dispatch:
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe
+        working-directory: ours/classes
+        run: |
+          make build/notif_diff
+          FN_PROBE=1 ./build/notif_diff 1 || true

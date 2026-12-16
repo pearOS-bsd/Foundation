@@ -2,6 +2,7 @@
  * NSNotificationCenter and on ours (PFNotificationCenter); the delivery logs must be identical.
  * Copyright (c) pearOS contributors. BSD-2-Clause. */
 #import <Foundation/Foundation.h>
+#import <objc/runtime.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/wait.h>
@@ -96,7 +97,11 @@ int main(int argc, char **argv) {
             dx = [dx stringByReplacingOccurrencesOfString:@"NSConcreteNotification" withString:@"N"]; dy = [dy stringByReplacingOccurrencesOfString:@"PFNotification" withString:@"N"];
             if (![dx isEqualToString:dy]) BAD("description apple [%s] ours [%s]", dx.UTF8String, dy.UTF8String);
             if ([x copy] != x || [y copy] != y) BAD("copy returns self");
-            if ([x isEqual:[NSNotification notificationWithName:@"N" object:objs[i] userInfo:x.userInfo]] != [y isEqual:[PFNotification notificationWithName:@"N" object:objs[i] userInfo:y.userInfo]]) BAD("isEqual");
+            { BOOL ra = [x isEqual:[NSNotification notificationWithName:@"N" object:objs[i] userInfo:x.userInfo]], rb = [y isEqual:[PFNotification notificationWithName:@"N" object:objs[i] userInfo:y.userInfo]];
+              if (ra != rb) BAD("isEqual i=%d object class %s userInfo %s: apple %d ours %d", i, object_getClassName(objs[i]), x.userInfo ? "dict" : "nil", ra, rb);
+              if (getenv("FN_PROBE")) printf("probe i=%d cls=%s ui=%s apple=%d ours=%d | same-ui-objects: apple=%d ours=%d | other-name: apple=%d ours=%d\n", i, object_getClassName(objs[i]), x.userInfo ? "dict" : "nil", ra, rb,
+                [x isEqual:[NSNotification notificationWithName:@"N" object:objs[i] userInfo:nil]], [y isEqual:[PFNotification notificationWithName:@"N" object:objs[i] userInfo:nil]],
+                [x isEqual:[NSNotification notificationWithName:@"M" object:objs[i] userInfo:x.userInfo]], [y isEqual:[PFNotification notificationWithName:@"M" object:objs[i] userInfo:y.userInfo]]); }
         }
         { g_cases++; BOOL ea = NO, eb = NO; @try { [[NSNotificationCenter defaultCenter] postNotification:(id)nil]; } @catch (NSException *e) { ea = YES; } @try { [[PFNotificationCenter defaultCenter] postNotification:(id)nil]; } @catch (NSException *e) { eb = YES; } if (ea != eb) BAD("postNotification:nil"); }
         printf("TOTAL %ld cases, %ld mismatches\n", g_cases, g_bad);
