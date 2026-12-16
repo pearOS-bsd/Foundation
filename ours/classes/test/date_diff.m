@@ -67,9 +67,16 @@ int main(int argc, char **argv) {
           double s1 = [[NSDate dateWithTimeIntervalSinceNow:100] timeIntervalSinceNow], s2 = [[PFDate dateWithTimeIntervalSinceNow:100] timeIntervalSinceNow]; if (fabs(s1 - s2) > 1 || fabs(s1 - 100) > 1) BAD("sinceNow %.3f %.3f", s1, s2);
           NSDate *a = [NSDate dateWithTimeIntervalSinceReferenceDate:5]; PFDate *b = [PFDate dateWithTimeIntervalSinceReferenceDate:5]; if ([a copy] != a || [b copy] != b) BAD("copy returns self");
           /* nil arguments and non-dates */
-          TRY(c1, [a compare:(id)nil]); TRY(c2, [b compare:(id)nil]); if (![c1 isEqualToString:c2]) BAD("compare:nil apple [%s] ours [%s]", c1.UTF8String, c2.UTF8String);
-          TRY(c3, [a timeIntervalSinceDate:(id)nil]); TRY(c4, [b timeIntervalSinceDate:(id)nil]); if (![c3 isEqualToString:c4]) BAD("timeIntervalSinceDate:nil apple [%s] ours [%s]", c3.UTF8String, c4.UTF8String);
-          TRY(c5, [a earlierDate:(id)nil]); TRY(c6, [b earlierDate:(id)nil]); if (![c5 isEqualToString:c6]) BAD("earlierDate:nil apple [%s] ours [%s]", c5.UTF8String, c6.UTF8String);
+          for (int k = 0; k < 4; k++) { double tv[] = { 5, -5, 0, 4e9 }; NSDate *aa = [NSDate dateWithTimeIntervalSinceReferenceDate:tv[k]]; PFDate *bb = [PFDate dateWithTimeIntervalSinceReferenceDate:tv[k]]; g_cases += 3;
+              long ra = 0, rb = 0; double da = 0, db = 0; int ea = 0, eb = 0; id xa = nil, xb = nil;
+              @try { ra = (long)[aa compare:(id)nil]; } @catch (NSException *e) { ea = 1; } @try { rb = (long)[bb compare:(id)nil]; } @catch (NSException *e) { eb = 1; }
+              if (ea != eb || ra != rb) BAD("compare:nil on %g: apple exc %d %ld ours exc %d %ld", tv[k], ea, ra, eb, rb);
+              ea = eb = 0; @try { da = [aa timeIntervalSinceDate:(id)nil]; } @catch (NSException *e) { ea = 1; } @try { db = [bb timeIntervalSinceDate:(id)nil]; } @catch (NSException *e) { eb = 1; }
+              if (ea != eb || !same(da, db)) BAD("timeIntervalSinceDate:nil on %g: apple exc %d %.17g ours exc %d %.17g", tv[k], ea, da, eb, db);
+              ea = eb = 0; @try { xa = [aa earlierDate:(id)nil]; } @catch (NSException *e) { ea = 1; } @try { xb = [bb earlierDate:(id)nil]; } @catch (NSException *e) { eb = 1; }
+              if (ea != eb || (xa == aa) != (xb == bb) || (xa == nil) != (xb == nil)) BAD("earlierDate:nil on %g: apple exc %d self %d nil %d ours exc %d self %d nil %d", tv[k], ea, xa == aa, xa == nil, eb, xb == bb, xb == nil);
+              ea = eb = 0; @try { xa = [aa laterDate:(id)nil]; } @catch (NSException *e) { ea = 1; } @try { xb = [bb laterDate:(id)nil]; } @catch (NSException *e) { eb = 1; }
+              if (ea != eb || (xa == aa) != (xb == bb) || (xa == nil) != (xb == nil)) BAD("laterDate:nil on %g: apple exc %d self %d nil %d ours exc %d self %d nil %d", tv[k], ea, xa == aa, xa == nil, eb, xb == bb, xb == nil); }
           if ([a isEqualToDate:(id)nil] != [b isEqualToDate:(id)nil] || [a isEqual:@"x"] || [b isEqual:@"x"] || [a isEqual:nil] || [b isEqual:nil]) BAD("isEqual nil / non-date");
         }
         printf("TOTAL %ld cases, %ld mismatches\n", g_cases, g_bad);
