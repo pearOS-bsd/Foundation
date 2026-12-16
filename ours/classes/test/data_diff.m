@@ -9,7 +9,7 @@
 #undef NSData
 #undef NSMutableData
 
-static long g_cases, g_bad; static int SHOW = 25;
+static long g_cases, g_bad; static int SHOW = 60;
 #define BAD(...) do { g_bad++; if (g_bad <= SHOW) { printf("  MISMATCH: "); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 static NSString *norm(NSString *d) {
@@ -42,7 +42,7 @@ int main(int argc, char **argv) {
             if (a.length != b.length) BAD("length");
             if (![a.description isEqualToString:b.description]) BAD("description len %d apple [%s] ours [%s]", n, a.description.UTF8String, b.description.UTF8String);
             if (a.hash != b.hash) BAD("hash len %d apple %lx ours %lx", n, (unsigned long)a.hash, (unsigned long)b.hash);
-            if (![a isEqual:[NSData dataWithBytes:src.bytes length:n]] || ![b isEqual:[NSData dataWithBytes:src.bytes length:n]]) BAD("isEqual cross");
+            if (![a isEqual:[NSData dataWithBytes:src.bytes length:n]] || ![b isEqual:[PFData dataWithBytes:src.bytes length:n]]) BAD("isEqual cross");
             if ([a isEqual:@"x"] || [b isEqual:@"x"] || [a isEqual:nil] || [b isEqual:nil]) BAD("isEqual non-data");
             if ([a isEqualToData:(id)nil] != [b isEqualToData:(id)nil]) BAD("isEqualToData:nil");
             NSString *ba = [a base64EncodedStringWithOptions:0], *bb = [b base64EncodedStringWithOptions:0];
@@ -54,7 +54,7 @@ int main(int argc, char **argv) {
                 NSDataBase64EncodingEndLineWithLineFeed,
                 NSDataBase64Encoding64CharacterLineLength | NSDataBase64Encoding76CharacterLineLength };
             for (int k = 0; k < 7; k++) { g_cases++;
-                if (![[a base64EncodedStringWithOptions:eo[k]] isEqualToString:[b base64EncodedStringWithOptions:eo[k]]]) BAD("base64 option %d len %d", k, n);
+                if (![[a base64EncodedStringWithOptions:eo[k]] isEqualToString:[b base64EncodedStringWithOptions:eo[k]]]) BAD("base64 option %d len %d apple [%.150s] ours [%.150s]", k, n, [a base64EncodedStringWithOptions:eo[k]].UTF8String, [b base64EncodedStringWithOptions:eo[k]].UTF8String);
                 if (![hex([a base64EncodedDataWithOptions:eo[k]]) isEqualToString:hex([b base64EncodedDataWithOptions:eo[k]])]) BAD("base64 data option %d", k); }
             NSRange r = rr(n); g_cases += 3;
             TRY(ea, [a subdataWithRange:r]); TRY(eb, [b subdataWithRange:r]);

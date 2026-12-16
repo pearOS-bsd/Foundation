@@ -105,14 +105,15 @@ static const char b64tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 - (id)mutableCopyWithZone:(NSZone *)z { return [[NSMutableData alloc] initWithBytes:_bytes length:_length]; }
 
 - (NSString *)description {
+    /* as measured: up to 24 bytes all in one run; longer: the first 16 and the last 8 bytes in groups of four, each group followed by a space */
     NSMutableString *s = [NSMutableString stringWithFormat:@"{length = %lu, bytes = 0x", (unsigned long)_length];
     NSUInteger n = _length;
     if (n > 24) {
         for (NSUInteger i = 0; i < 16; i++) [s appendFormat:@"%02x%s", _bytes[i], (i & 3) == 3 ? " " : ""];
         [s appendString:@"... "];
-        for (NSUInteger i = n - 8; i < n; i++) [s appendFormat:@"%02x%s", _bytes[i], ((i - (n - 8)) & 3) == 3 && i != n - 1 ? " " : ""];
+        for (NSUInteger i = n - 8; i < n; i++) [s appendFormat:@"%02x%s", _bytes[i], ((i - (n - 8)) & 3) == 3 ? " " : ""];
     } else {
-        for (NSUInteger i = 0; i < n; i++) [s appendFormat:@"%02x%s", _bytes[i], (i & 3) == 3 && i != n - 1 ? " " : ""];
+        for (NSUInteger i = 0; i < n; i++) [s appendFormat:@"%02x", _bytes[i]];
     }
     [s appendString:@"}"];
     return s;
@@ -148,7 +149,7 @@ static const char b64tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 }
 
 - (NSRange)rangeOfData:(NSData *)find options:(NSDataSearchOptions)mask range:(NSRange)r {
-    if (!find) [NSException raise:NSInvalidArgumentException format:@"*** -[%s rangeOfData:options:range:]: nil argument", class_getName(object_getClass(self))];
+    if (!find) [NSException raise:NSInvalidArgumentException format:@"*** -[%s rangeOfData:options:range:]: nil data argument", class_getName(object_getClass(self))];
     pfRange(@"rangeOfData:options:range:", r, _length, object_getClass(self));
     NSUInteger fl = find.length;
     if (fl == 0 || fl > r.length) return NSMakeRange(NSNotFound, 0);
