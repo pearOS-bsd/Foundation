@@ -112,7 +112,7 @@ int main(int argc, char **argv) {
                 if (a.length != b.length) BAD("length");
             }
             g_cases++;
-            if (![a.description isEqualToString:b.description]) BAD("mutable description");
+            if (![a.description isEqualToString:b.description]) BAD("mutable description len %lu apple [%.200s] ours [%.200s]", (unsigned long)a.length, a.description.UTF8String, b.description.UTF8String);
         }
         /* NoCopy / freeWhenDone */
         for (int i = 0; i < 200; i++) { g_cases += 2; void *p = malloc(10); memset(p, i, 10); void *q = malloc(10); memset(q, i, 10);

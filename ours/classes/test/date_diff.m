@@ -34,7 +34,7 @@ int main(int argc, char **argv) {
             NSDate *a = [NSDate dateWithTimeIntervalSinceReferenceDate:t], *a2 = [NSDate dateWithTimeIntervalSinceReferenceDate:u]; PFDate *b = [PFDate dateWithTimeIntervalSinceReferenceDate:t], *b2 = [PFDate dateWithTimeIntervalSinceReferenceDate:u];
             if (!same(a.timeIntervalSinceReferenceDate, b.timeIntervalSinceReferenceDate)) BAD("reference %g apple %.17g ours %.17g", t, a.timeIntervalSinceReferenceDate, b.timeIntervalSinceReferenceDate);
             if (!same(a.timeIntervalSince1970, b.timeIntervalSince1970)) BAD("since1970 %g", t);
-            if (!same([a timeIntervalSinceDate:a2], [b timeIntervalSinceDate:b2])) BAD("sinceDate %g %g", t, u);
+            if (!same([a timeIntervalSinceDate:a2], [b timeIntervalSinceDate:b2])) BAD("sinceDate %.17g %.17g apple %.17g ours %.17g", t, u, [a timeIntervalSinceDate:a2], [b timeIntervalSinceDate:b2]);
             if ([a compare:a2] != [b compare:b2]) BAD("compare %g %g apple %ld ours %ld", t, u, (long)[a compare:a2], (long)[b compare:b2]);
             if ([a isEqualToDate:a2] != [b isEqualToDate:b2] || [a isEqual:a2] != [b isEqual:b2]) BAD("isEqual %g %g", t, u);
             if (([a earlierDate:a2] == a) != ([b earlierDate:b2] == b)) BAD("earlierDate %g %g", t, u);

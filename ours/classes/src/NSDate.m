@@ -35,23 +35,46 @@ static NSTimeInterval pfNow(void) {
 - (NSComparisonResult)compare:(NSDate *)o { return _time < o->_time ? NSOrderedAscending : _time > o->_time ? NSOrderedDescending : NSOrderedSame; }
 - (BOOL)isEqualToDate:(NSDate *)o { return o && _time == o->_time; }
 - (BOOL)isEqual:(id)o { return o == self || ([o isKindOfClass:[NSDate class]] && _time == ((NSDate *)o)->_time); }
-- (NSUInteger)hash { return (NSUInteger)fabs(_time); }
+/* the hash of a double as CoreFoundation makes it (CFNumber, CFDate): Knuth's factor on the rounded value plus the fraction scaled to the word */
+- (NSUInteger)hash {
+    double d = _time < 0 ? -_time : _time;
+    double dInt = floor(d + 0.5);
+    NSUInteger integral = 2654435761U * (NSUInteger)fmod(dInt, (double)ULONG_MAX);
+    return (NSUInteger)(integral + (NSUInteger)((d - dInt) * ULONG_MAX));
+}
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (NSString *)description {
-    /* "2001-01-01 00:00:00 +0000": UTC, whole seconds (the fraction is dropped) */
+    /* "2001-01-01 00:00:00 +0000": UTC, whole seconds, the Gregorian calendar from 1582-10-15 and the Julian one before it (as ICU's calendar does);
+     * outside what ICU's calendar can hold (about +-5.8 million years) Apple's text is empty */
+    if (!(fabs(_time + PF_REFERENCE_TO_1970) <= 183882168921600.0)) return @"";
     double secs = floor(_time);
     double days = floor(secs / 86400.0);
     long long rem = (long long)(secs - days * 86400.0);
-    long long z = (long long)days + 730791;      /* days since 0000-03-01 (civil_from_days; 2001-01-01 is day 11323 of the Unix epoch) */
-    long long era = (z >= 0 ? z : z - 146096) / 146097;
-    long long doe = z - era * 146097;
-    long long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    long long y = yoe + era * 400;
-    long long doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    long long mp = (5 * doy + 2) / 153;
-    long long d = doy - (153 * mp + 2) / 5 + 1;
-    long long m = mp < 10 ? mp + 3 : mp - 9;
-    if (m <= 2) y++;
+    long long ud = (long long)days + 11323;        /* days since 1970-01-01 */
+    long long y, m, d;
+    if (ud >= -141427) {    /* Gregorian (civil_from_days) */
+        long long z = ud + 719468;
+        long long era = (z >= 0 ? z : z - 146096) / 146097;
+        long long doe = z - era * 146097;
+        long long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+        y = yoe + era * 400;
+        long long doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        long long mp = (5 * doy + 2) / 153;
+        d = doy - (153 * mp + 2) / 5 + 1;
+        m = mp < 10 ? mp + 3 : mp - 9;
+        if (m <= 2) y++;
+    } else {                /* Julian */
+        long long z = ud + 719470;                  /* days since 0000-03-01 of the Julian calendar */
+        long long c = (z >= 0 ? z : z - 1460) / 1461;   /* four year cycles */
+        long long doc = z - c * 1461;
+        long long yoc = (doc - (doc >= 1460 ? 1 : 0) - 0) / 365; if (yoc > 3) yoc = 3;
+        long long doy = doc - 365 * yoc;
+        y = c * 4 + yoc;
+        long long mp = (5 * doy + 2) / 153;
+        d = doy - (153 * mp + 2) / 5 + 1;
+        m = mp < 10 ? mp + 3 : mp - 9;
+        if (m <= 2) y++;
+    }
     return [NSString stringWithFormat:@"%04lld-%02lld-%02lld %02lld:%02lld:%02lld +0000", y, m, d, rem / 3600, rem / 60 % 60, rem % 60];
 }
 + (BOOL)supportsSecureCoding { return YES; }
