@@ -1,6 +1,7 @@
 /* NSData.h -- Foundation's NSData and NSMutableData.  Behaviour measured against Apple's
  * Foundation (macOS) by test/data_diff.m.  Copyright (c) pearOS contributors. BSD-2-Clause. */
 #import <Foundation/Foundation.h>
+#define PEAR_RENAME_DATA 1
 #include "pear_class_rename.h"
 
 NS_ASSUME_NONNULL_BEGIN
