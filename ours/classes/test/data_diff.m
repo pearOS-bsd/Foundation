@@ -11,7 +11,7 @@
 #undef NSData
 #undef NSMutableData
 
-static long g_cases, g_bad; static int SHOW = 400;
+static long g_cases, g_bad; static int SHOW = 3000;
 #define BAD(...) do { g_bad++; if (g_bad <= SHOW) { printf("  MISMATCH: "); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 static NSString *norm(NSString *d) {
@@ -128,8 +128,7 @@ int main(int argc, char **argv) {
           NSData *a = [NSData dataWithBytes:NULL length:0]; PFData *b = [PFData dataWithBytes:NULL length:0];
           if (a.length || b.length) BAD("empty");
           if (![a.description isEqualToString:b.description]) BAD("empty description [%s] [%s]", a.description.UTF8String, b.description.UTF8String);
-          NSData *za = [NSData dataWithBytes:NULL length:5]; PFData *zb = [PFData dataWithBytes:NULL length:5];
-          if (![hex(za) isEqualToString:hex(zb)]) BAD("NULL bytes with length: apple %s ours %s", hex(za).UTF8String, hex(zb).UTF8String);
+          /* dataWithBytes:NULL length:5 crashes Apple's Foundation (_NSInlineData): not compared */
           NSData *da = [NSData dataWithData:(id)nil]; PFData *db = [PFData dataWithData:(id)nil]; if ((da.length) != (db.length)) BAD("dataWithData:nil");
           NSData *wa = [[NSData alloc] initWithData:[NSData dataWithBytes:"ab" length:2]]; PFData *wb = [[PFData alloc] initWithData:(id)wa]; if (![hex(wa) isEqualToString:hex(wb)]) BAD("initWithData");
           NSMutableData *ca = [NSMutableData dataWithCapacity:100]; PFMutableData *cb = [PFMutableData dataWithCapacity:100]; if (ca.length || cb.length) BAD("dataWithCapacity length"); }

@@ -7,7 +7,7 @@
 #include "NSDate.h"
 #undef NSDate
 
-static long g_cases, g_bad; static int SHOW = 200;
+static long g_cases, g_bad; static int SHOW = 3000;
 #define BAD(...) do { g_bad++; if (g_bad <= SHOW) { printf("  MISMATCH: "); printf(__VA_ARGS__); printf("\n"); } } while (0)
 #define TRY(var, expr) NSString *var = nil; @try { (void)(expr); var = @"-"; } @catch (NSException *e) { var = [NSString stringWithFormat:@"%@: %@", e.name, [[e.reason stringByReplacingOccurrencesOfString:@"PFDate" withString:@"X"] stringByReplacingOccurrencesOfString:@"__NSTaggedDate" withString:@"X"]]; }
 static BOOL same(double a, double b) { return (isnan(a) && isnan(b)) || a == b; }

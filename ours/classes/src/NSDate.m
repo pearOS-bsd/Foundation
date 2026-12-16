@@ -40,11 +40,17 @@ static NSTimeInterval pfNow(void) {
 - (BOOL)isEqualToDate:(NSDate *)o { return o && _time == o->_time; }
 - (BOOL)isEqual:(id)o { return o == self || ([o isKindOfClass:[NSDate class]] && _time == ((NSDate *)o)->_time); }
 /* the hash of a double as CoreFoundation makes it (CFNumber, CFDate): Knuth's factor on the rounded value plus the fraction scaled to the word */
+/* double to word as the Mac's compilers do it for the CF formula (a negative fraction wraps round, as on x86; arm64's own conversion would give 0) */
+static NSUInteger pfD2U(double x) {
+    if (x >= 9223372036854775808.0) return (NSUInteger)x;
+    if (x > -9223372036854775808.0) return (NSUInteger)(long long)x;
+    return (NSUInteger)0x8000000000000000ULL;
+}
 - (NSUInteger)hash {
     double d = _time < 0 ? -_time : _time;
     double dInt = floor(d + 0.5);
     NSUInteger integral = 2654435761U * (NSUInteger)fmod(dInt, (double)ULONG_MAX);
-    return (NSUInteger)(integral + (NSUInteger)((d - dInt) * ULONG_MAX));
+    return (NSUInteger)(integral + pfD2U((d - dInt) * (double)ULONG_MAX));
 }
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (NSString *)description {
