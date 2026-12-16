@@ -1,0 +1,64 @@
+/* NSDate.m -- see NSDate.h.  Copyright (c) pearOS contributors. BSD-2-Clause. */
+#import "NSDate.h"
+#include <math.h>
+#include <stdio.h>
+#include <sys/time.h>
+
+#define PF_REFERENCE_TO_1970 978307200.0   /* seconds from 1970-01-01 to 2001-01-01 */
+
+static NSTimeInterval pfNow(void) {
+    struct timeval tv; gettimeofday(&tv, NULL);
+    return (NSTimeInterval)tv.tv_sec - PF_REFERENCE_TO_1970 + (NSTimeInterval)tv.tv_usec / 1000000.0;
+}
+
+@implementation NSDate
++ (instancetype)date { return [[self alloc] init]; }
++ (instancetype)now { return [[self alloc] init]; }
++ (instancetype)dateWithTimeIntervalSinceNow:(NSTimeInterval)s { return [[self alloc] initWithTimeIntervalSinceNow:s]; }
++ (instancetype)dateWithTimeIntervalSinceReferenceDate:(NSTimeInterval)t { return [[self alloc] initWithTimeIntervalSinceReferenceDate:t]; }
++ (instancetype)dateWithTimeIntervalSince1970:(NSTimeInterval)s { return [[self alloc] initWithTimeIntervalSince1970:s]; }
++ (instancetype)dateWithTimeInterval:(NSTimeInterval)s sinceDate:(NSDate *)d { return [[self alloc] initWithTimeInterval:s sinceDate:d]; }
++ (NSDate *)distantFuture { static NSDate *d; static dispatch_once_t once; dispatch_once(&once, ^{ d = [[self alloc] initWithTimeIntervalSinceReferenceDate:63113904000.0]; }); return d; }
++ (NSDate *)distantPast { static NSDate *d; static dispatch_once_t once; dispatch_once(&once, ^{ d = [[self alloc] initWithTimeIntervalSinceReferenceDate:-63114076800.0]; }); return d; }
+- (instancetype)init { return [self initWithTimeIntervalSinceReferenceDate:pfNow()]; }
+- (instancetype)initWithTimeIntervalSinceReferenceDate:(NSTimeInterval)t { self = [super init]; if (self) _time = t; return self; }
+- (instancetype)initWithTimeIntervalSinceNow:(NSTimeInterval)s { return [self initWithTimeIntervalSinceReferenceDate:pfNow() + s]; }
+- (instancetype)initWithTimeIntervalSince1970:(NSTimeInterval)s { return [self initWithTimeIntervalSinceReferenceDate:s - PF_REFERENCE_TO_1970]; }
+- (instancetype)initWithTimeInterval:(NSTimeInterval)s sinceDate:(NSDate *)d { return [self initWithTimeIntervalSinceReferenceDate:d->_time + s]; }
+- (NSTimeInterval)timeIntervalSinceReferenceDate { return _time; }
+- (NSTimeInterval)timeIntervalSinceNow { return _time - pfNow(); }
+- (NSTimeInterval)timeIntervalSince1970 { return _time + PF_REFERENCE_TO_1970; }
+- (NSTimeInterval)timeIntervalSinceDate:(NSDate *)o { return _time - o->_time; }
+- (instancetype)dateByAddingTimeInterval:(NSTimeInterval)t { return [[[self class] alloc] initWithTimeIntervalSinceReferenceDate:_time + t]; }
+- (NSDate *)earlierDate:(NSDate *)o { return _time <= o->_time ? self : o; }
+- (NSDate *)laterDate:(NSDate *)o { return _time >= o->_time ? self : o; }
+- (NSComparisonResult)compare:(NSDate *)o { return _time < o->_time ? NSOrderedAscending : _time > o->_time ? NSOrderedDescending : NSOrderedSame; }
+- (BOOL)isEqualToDate:(NSDate *)o { return o && _time == o->_time; }
+- (BOOL)isEqual:(id)o { return o == self || ([o isKindOfClass:[NSDate class]] && _time == ((NSDate *)o)->_time); }
+- (NSUInteger)hash { return (NSUInteger)fabs(_time); }
+- (id)copyWithZone:(NSZone *)z { return self; }
+- (NSString *)description {
+    /* "2001-01-01 00:00:00 +0000": UTC, whole seconds (the fraction is dropped) */
+    double secs = floor(_time);
+    double days = floor(secs / 86400.0);
+    long long rem = (long long)(secs - days * 86400.0);
+    long long z = (long long)days + 730791;      /* days since 0000-03-01 (civil_from_days; 2001-01-01 is day 11323 of the Unix epoch) */
+    long long era = (z >= 0 ? z : z - 146096) / 146097;
+    long long doe = z - era * 146097;
+    long long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    long long y = yoe + era * 400;
+    long long doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    long long mp = (5 * doy + 2) / 153;
+    long long d = doy - (153 * mp + 2) / 5 + 1;
+    long long m = mp < 10 ? mp + 3 : mp - 9;
+    if (m <= 2) y++;
+    return [NSString stringWithFormat:@"%04lld-%02lld-%02lld %02lld:%02lld:%02lld +0000", y, m, d, rem / 3600, rem / 60 % 60, rem % 60];
+}
++ (BOOL)supportsSecureCoding { return YES; }
+- (void)encodeWithCoder:(NSCoder *)c { if ([c allowsKeyedCoding]) [c encodeDouble:_time forKey:@"NS.time"]; else [c encodeValueOfObjCType:@encode(double) at:&_time]; }
+- (instancetype)initWithCoder:(NSCoder *)c {
+    double t = 0;
+    if ([c allowsKeyedCoding]) t = [c decodeDoubleForKey:@"NS.time"]; else [c decodeValueOfObjCType:@encode(double) at:&t size:sizeof t];
+    return [self initWithTimeIntervalSinceReferenceDate:t];
+}
+@end

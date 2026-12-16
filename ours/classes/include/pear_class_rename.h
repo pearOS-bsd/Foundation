@@ -15,6 +15,9 @@
 #define NSMutableIndexSet PEAR_CCAT(PEAR_CLASS_PREFIX, MutableIndexSet)
 #define NSAffineTransform PEAR_CCAT(PEAR_CLASS_PREFIX, AffineTransform)
 #define NSUUID PEAR_CCAT(PEAR_CLASS_PREFIX, UUID)
+#ifdef PEAR_RENAME_DATE
+#define NSDate PEAR_CCAT(PEAR_CLASS_PREFIX, Date)
+#endif
 #ifdef PEAR_RENAME_DATA   /* only code that includes NSData.h; others keep Apple's NSData */
 #define NSData PEAR_CCAT(PEAR_CLASS_PREFIX, Data)
 #define NSMutableData PEAR_CCAT(PEAR_CLASS_PREFIX, MutableData)
