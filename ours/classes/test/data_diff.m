@@ -3,6 +3,8 @@
  * base64, file I/O errors, archives.  Copyright (c) pearOS contributors. BSD-2-Clause. */
 #import <Foundation/Foundation.h>
 #include <stdlib.h>
+#include <execinfo.h>
+#include <signal.h>
 #include <unistd.h>
 #include <sys/stat.h>
 #include "NSData.h"
@@ -28,7 +30,9 @@ static NSRange rr(NSUInteger len) { NSUInteger l = rand() % (len + 3), n = rand(
 
 #define TRY(var, expr) NSString *var = nil; @try { (void)(expr); var = @"-"; } @catch (NSException *e) { var = exc(e); }
 
+static void onsegv(int sig) { void *bt[40]; int n = backtrace(bt, 40); fprintf(stderr, "CRASH signal %d\n", sig); backtrace_symbols_fd(bt, n, 2); _exit(1); }
 int main(int argc, char **argv) {
+    signal(SIGSEGV, onsegv); signal(SIGBUS, onsegv); signal(SIGABRT, onsegv);
     @autoreleasepool {
         setvbuf(stdout, NULL, _IOLBF, 0); srand(7);
         printf("NSData differential test: Apple vs ours (PF prefix)\n");

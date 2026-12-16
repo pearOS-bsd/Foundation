@@ -1,6 +1,8 @@
 /* date_diff.m -- Apple's NSDate against ours (PFDate).  Copyright (c) pearOS contributors. BSD-2-Clause. */
 #import <Foundation/Foundation.h>
 #include <stdlib.h>
+#include <execinfo.h>
+#include <signal.h>
 #include <math.h>
 #include "NSDate.h"
 #undef NSDate
@@ -26,7 +28,9 @@ static NSString *arch(id o, Class mine) {
     [a encodeObject:o forKey:@"root"]; [a finishEncoding];
     return [[NSString alloc] initWithData:a.encodedData encoding:NSUTF8StringEncoding];
 }
+static void onsegv(int sig) { void *bt[40]; int n = backtrace(bt, 40); fprintf(stderr, "CRASH signal %d\n", sig); backtrace_symbols_fd(bt, n, 2); _exit(1); }
 int main(int argc, char **argv) {
+    signal(SIGSEGV, onsegv); signal(SIGBUS, onsegv); signal(SIGABRT, onsegv);
     @autoreleasepool {
         setvbuf(stdout, NULL, _IOLBF, 0); srand(11);
         printf("NSDate differential test: Apple vs ours (PF prefix)\n");
