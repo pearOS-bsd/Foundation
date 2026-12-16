@@ -33,7 +33,7 @@ static void pfRange2(NSString *sel, NSRange r, NSUInteger len, Class c, BOOL zer
 }
 /* mutating calls: a location behind the end is the error with its own text */
 static void pfLocation(NSString *sel, NSRange r, NSUInteger len, Class c) {
-    if (r.location > len) [NSException raise:NSRangeException format:@"*** -[%s %@]: location %lu exceeds data length %lu", class_getName(c), sel, (unsigned long)r.location, (unsigned long)len];
+    if (r.location > len && r.length > 0) [NSException raise:NSRangeException format:@"*** -[%s %@]: location %lu exceeds data length %lu", class_getName(c), sel, (unsigned long)r.location, (unsigned long)len];
 }
 static void pfRange(NSString *sel, NSRange r, NSUInteger len, Class c) { pfRange2(sel, r, len, c, NO, NO); }
 
@@ -271,13 +271,15 @@ static const char b64tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 }
 - (void)appendData:(NSData *)o { [self appendBytes:o.bytes length:o.length]; }
 - (void)replaceBytesInRange:(NSRange)r withBytes:(const void *)b {
+    if (r.length == 0) return;          /* an empty range is accepted wherever it is */
     pfLocation(@"replaceBytesInRange:withBytes:", r, _length, object_getClass(self));
     if (r.length > NSUIntegerMax - r.location) return;
     if (r.location + r.length > _length) [self setLength:r.location + r.length];   /* a range that runs past the end extends the data */
     if (r.length) memmove(_bytes + r.location, b, r.length);
 }
 - (void)replaceBytesInRange:(NSRange)r withBytes:(const void *)b length:(NSUInteger)n {
-    pfLocation(@"replaceBytesInRange:withBytes:length:", r, _length, object_getClass(self));
+    if (r.length == 0 && r.location > _length)
+        [NSException raise:NSRangeException format:@"*** -[%s replaceBytesInRange:withBytes:length:]: location %lu exceeds data length %lu", class_getName(object_getClass(self)), (unsigned long)r.location, (unsigned long)_length];
     pfRange(@"replaceBytesInRange:withBytes:length:", r, _length, object_getClass(self));
     uint8_t *copy = NULL;
     if (n && b) { copy = malloc(n); memcpy(copy, b, n); }
@@ -288,6 +290,7 @@ static const char b64tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
     _length = newLen; free(copy);
 }
 - (void)resetBytesInRange:(NSRange)r {
+    if (r.length == 0) return;
     pfLocation(@"resetBytesInRange:", r, _length, object_getClass(self));
     if (r.length > NSUIntegerMax - r.location) return;
     if (r.location + r.length > _length) [self setLength:r.location + r.length];

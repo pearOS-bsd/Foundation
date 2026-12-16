@@ -30,8 +30,9 @@ static NSTimeInterval pfNow(void) {
 - (NSTimeInterval)timeIntervalSince1970 { return _time + PF_REFERENCE_TO_1970; }
 - (NSTimeInterval)timeIntervalSinceDate:(NSDate *)o { return _time - o->_time; }
 - (instancetype)dateByAddingTimeInterval:(NSTimeInterval)t { return [[[self class] alloc] initWithTimeIntervalSinceReferenceDate:_time + t]; }
-- (NSDate *)earlierDate:(NSDate *)o { return _time <= o->_time ? self : o; }
-- (NSDate *)laterDate:(NSDate *)o { return _time >= o->_time ? self : o; }
+/* as compare: answers: equal (and not comparable) gives the receiver */
+- (NSDate *)earlierDate:(NSDate *)o { return [self compare:o] == NSOrderedDescending ? o : self; }
+- (NSDate *)laterDate:(NSDate *)o { return [self compare:o] == NSOrderedAscending ? o : self; }
 - (NSComparisonResult)compare:(NSDate *)o { return _time < o->_time ? NSOrderedAscending : _time > o->_time ? NSOrderedDescending : NSOrderedSame; }
 - (BOOL)isEqualToDate:(NSDate *)o { return o && _time == o->_time; }
 - (BOOL)isEqual:(id)o { return o == self || ([o isKindOfClass:[NSDate class]] && _time == ((NSDate *)o)->_time); }
@@ -47,7 +48,7 @@ static NSTimeInterval pfNow(void) {
     /* "2001-01-01 00:00:00 +0000": UTC, whole seconds, the Gregorian calendar from 1582-10-15 and the Julian one before it (as ICU's calendar does);
      * outside what ICU's calendar can hold (about +-5.8 million years) Apple's text is empty */
     if (!(fabs(_time + PF_REFERENCE_TO_1970) <= 183882168921600.0)) return @"";
-    double secs = floor(_time);
+    double secs = floor(floor(_time * 1000.0 + 0.5) / 1000.0);   /* the formatter works in milliseconds, rounded */
     double days = floor(secs / 86400.0);
     long long rem = (long long)(secs - days * 86400.0);
     long long ud = (long long)days + 11323;        /* days since 1970-01-01 */
@@ -75,7 +76,7 @@ static NSTimeInterval pfNow(void) {
         m = mp < 10 ? mp + 3 : mp - 9;
         if (m <= 2) y++;
     }
-    return [NSString stringWithFormat:@"%04lld-%02lld-%02lld %02lld:%02lld:%02lld +0000", y, m, d, rem / 3600, rem / 60 % 60, rem % 60];
+    return [NSString stringWithFormat:@"%s%04lld-%02lld-%02lld %02lld:%02lld:%02lld +0000", y < 0 ? "-" : "", y < 0 ? -y : y, m, d, rem / 3600, rem / 60 % 60, rem % 60];
 }
 + (BOOL)supportsSecureCoding { return YES; }
 - (void)encodeWithCoder:(NSCoder *)c { if ([c allowsKeyedCoding]) [c encodeDouble:_time forKey:@"NS.time"]; else [c encodeValueOfObjCType:@encode(double) at:&_time]; }
