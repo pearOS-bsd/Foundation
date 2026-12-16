@@ -3,6 +3,7 @@
  * Copyright (c) pearOS contributors. BSD-2-Clause. */
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
+#include <sys/sysctl.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/wait.h>
@@ -59,6 +60,8 @@ static NSString *run(Class centerCls, Class notifCls, Op *ops, int n, int nobs) 
     return [log componentsJoinedByString:@"\n"];
 }
 
+static int osMajor(void) { char v[32] = ""; size_t n = sizeof v; sysctlbyname("kern.osproductversion", v, &n, NULL, 0); return atoi(v); }
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         setvbuf(stdout, NULL, _IOLBF, 0);
@@ -99,7 +102,7 @@ int main(int argc, char **argv) {
             if ([x copy] != x || [y copy] != y) BAD("copy returns self");
             { BOOL ra = [x isEqual:[NSNotification notificationWithName:@"N" object:objs[i] userInfo:x.userInfo]], rb = [y isEqual:[PFNotification notificationWithName:@"N" object:objs[i] userInfo:y.userInfo]];
               /* before macOS 26, Apple's isEqual: answers NO when both userInfo are nil (it messages nil); the reference (26.x) answers YES, as ours */
-              if (ra != rb && !x.userInfo && !ra && rb && [NSProcessInfo processInfo].operatingSystemVersion.majorVersion < 26) printf("  KNOWN (macOS %ld): nil userInfo isEqual NO, as before 26\n", (long)[NSProcessInfo processInfo].operatingSystemVersion.majorVersion); else
+              if (ra != rb && !x.userInfo && !ra && rb && osMajor() < 26) printf("  KNOWN (macOS %ld): nil userInfo isEqual NO, as before 26\n", (long)osMajor()); else
               if (ra != rb) BAD("isEqual i=%d object class %s userInfo %s: apple %d ours %d", i, object_getClassName(objs[i]), x.userInfo ? "dict" : "nil", ra, rb);
               if (getenv("FN_PROBE")) printf("probe i=%d cls=%s ui=%s apple=%d ours=%d | same-ui-objects: apple=%d ours=%d | other-name: apple=%d ours=%d\n", i, object_getClassName(objs[i]), x.userInfo ? "dict" : "nil", ra, rb,
                 [x isEqual:[NSNotification notificationWithName:@"N" object:objs[i] userInfo:nil]], [y isEqual:[PFNotification notificationWithName:@"N" object:objs[i] userInfo:nil]],
