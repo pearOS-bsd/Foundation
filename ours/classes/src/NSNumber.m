@@ -21,12 +21,19 @@ static double pfDouble(const NSNumber *n) {
     return (double)n->_v.s;
 }
 /* the conversions of CFNumberGetValue: an integer to a narrower integer is cut (compat behaviour), a float is clamped to the target's range */
-#define PF_CLAMP(T, MIN, MAX) do { \
-    if (pfIsFloat(n->_type)) { double d = pfDouble(n); return (d < (double)(MIN)) ? (T)(MIN) : ((double)(MAX) < d) ? (T)(MAX) : (T)d; } \
-    return (T)(n->_type == 'Q' ? (int64_t)n->_v.u : n->_v.s); } while (0)
-static inline int64_t pfI64(const NSNumber *n) {
-    if (pfIsFloat(n->_type)) { double d = pfDouble(n); return (d < -9223372036854775808.0) ? INT64_MIN : (9223372036854775807.0 <= d) ? INT64_MAX : (int64_t)d; }
+/* an integer getter of a float: the value is clamped to 64 bits, then cut to the width asked (measured: 2.4e20 gives -1 as char, short, int) */
+static inline int64_t pfSat64(const NSNumber *n) {
+    if (pfIsFloat(n->_type)) { double d = pfDouble(n); return (d < -9223372036854775808.0) ? INT64_MIN : (9223372036854775807.0 <= d) ? INT64_MAX : isnan(d) ? 0 : (int64_t)d; }
     return n->_type == 'Q' ? (int64_t)n->_v.u : n->_v.s;
+}
+/* the unsigned 64 bit getter of a float wraps round (measured: 2.4146e20 gives 2.4146e20 - 13 * 2^64, a negative value is added to 2^64 as a double) */
+static inline uint64_t pfU64(const NSNumber *n) {
+    if (!pfIsFloat(n->_type)) return n->_type == 'Q' ? n->_v.u : (uint64_t)n->_v.s;
+    double d = pfDouble(n);
+    if (isnan(d) || isinf(d)) return (uint64_t)pfSat64(n);
+    d = fmod(d, 18446744073709551616.0);
+    if (d < 0) d += 18446744073709551616.0;
+    return d >= 18446744073709551616.0 ? 0 : d >= 9223372036854775808.0 ? (uint64_t)(d - 9223372036854775808.0) + 0x8000000000000000ULL : (uint64_t)(int64_t)d;
 }
 
 /* the hash of a double as CoreFoundation makes it (see NSDate.m) */
@@ -45,16 +52,17 @@ static NSUInteger pfHashDouble(double v) {
 @implementation NSNumber
 - (instancetype)pfInitType:(char)t s:(int64_t)s { _type = t; _v.s = s; return self; }
 - (instancetype)initWithChar:(char)v { return [self pfInitType:'c' s:v]; }
-- (instancetype)initWithUnsignedChar:(unsigned char)v { return [self pfInitType:'C' s:v]; }
+- (instancetype)initWithUnsignedChar:(unsigned char)v { return [self pfInitType:'s' s:v]; }   /* Apple widens unsigned values to the next signed type (measured) */
 - (instancetype)initWithShort:(short)v { return [self pfInitType:'s' s:v]; }
-- (instancetype)initWithUnsignedShort:(unsigned short)v { return [self pfInitType:'S' s:v]; }
+- (instancetype)initWithUnsignedShort:(unsigned short)v { return [self pfInitType:'i' s:v]; }
 - (instancetype)initWithInt:(int)v { return [self pfInitType:'i' s:v]; }
-- (instancetype)initWithUnsignedInt:(unsigned int)v { return [self pfInitType:'I' s:v]; }
+- (instancetype)initWithUnsignedInt:(unsigned int)v { return [self pfInitType:'q' s:v]; }
 - (instancetype)initWithLong:(long)v { return [self pfInitType:'q' s:v]; }
-- (instancetype)initWithUnsignedLong:(unsigned long)v { self = [self pfInitType:'Q' s:0]; _v.u = v; return self; }
+- (instancetype)initWithUnsignedLong:(unsigned long)v { self = [self pfInitType:(v > (unsigned long long)INT64_MAX) ? 'Q' : 'q' s:0]; _v.u = v; return self; }
 - (instancetype)initWithLongLong:(long long)v { return [self pfInitType:'q' s:v]; }
-- (instancetype)initWithUnsignedLongLong:(unsigned long long)v { self = [self pfInitType:'Q' s:0]; _v.u = v; return self; }
-- (instancetype)initWithFloat:(float)v { self = [self pfInitType:'f' s:0]; _v.f = v; return self; }
+- (instancetype)initWithUnsignedLongLong:(unsigned long long)v { self = [self pfInitType:(v > (unsigned long long)INT64_MAX) ? 'Q' : 'q' s:0]; _v.u = v; return self; }
+- (instancetype)initWithFloat:(float)v { if (isinf(v)) return [self initWithDouble:v];   /* an infinite float is kept as a double (measured) */
+    self = [self pfInitType:'f' s:0]; _v.f = v; return self; }
 - (instancetype)initWithDouble:(double)v { self = [self pfInitType:'d' s:0]; _v.d = v; return self; }
 - (instancetype)initWithBool:(BOOL)v { self = [self pfInitType:'c' s:v ? 1 : 0]; _bool = YES; return self; }
 - (instancetype)initWithInteger:(NSInteger)v { return [self pfInitType:'q' s:v]; }
@@ -84,31 +92,29 @@ static NSUInteger pfHashDouble(double v) {
     case 'q': *(int64_t *)p = _v.s; break; case 'Q': *(uint64_t *)p = _v.u; break;
     case 'f': *(float *)p = _v.f; break; default: *(double *)p = _v.d; break; }
 }
-- (char)charValue { NSNumber *n = self; PF_CLAMP(char, CHAR_MIN, CHAR_MAX); }
-- (unsigned char)unsignedCharValue { return (unsigned char)[self charValue]; }
-- (short)shortValue { NSNumber *n = self; PF_CLAMP(short, SHRT_MIN, SHRT_MAX); }
-- (unsigned short)unsignedShortValue { return (unsigned short)[self shortValue]; }
-- (int)intValue { NSNumber *n = self; PF_CLAMP(int, INT_MIN, INT_MAX); }
-- (unsigned int)unsignedIntValue { return (unsigned int)[self intValue]; }
-- (long long)longLongValue { return pfI64(self); }
-- (unsigned long long)unsignedLongLongValue { return (unsigned long long)pfI64(self); }
-- (long)longValue { return (long)pfI64(self); }
-- (unsigned long)unsignedLongValue { return (unsigned long)pfI64(self); }
-- (NSInteger)integerValue { return (NSInteger)pfI64(self); }
-- (NSUInteger)unsignedIntegerValue { return (NSUInteger)pfI64(self); }
+- (char)charValue { return (char)pfSat64(self); }
+- (unsigned char)unsignedCharValue { return (unsigned char)pfSat64(self); }
+- (short)shortValue { return (short)pfSat64(self); }
+- (unsigned short)unsignedShortValue { return (unsigned short)pfSat64(self); }
+- (int)intValue { return (int)pfSat64(self); }
+- (unsigned int)unsignedIntValue { return (unsigned int)pfSat64(self); }
+- (long long)longLongValue { return pfSat64(self); }
+- (unsigned long long)unsignedLongLongValue { return pfU64(self); }
+- (long)longValue { return (long)pfSat64(self); }
+- (unsigned long)unsignedLongValue { return (unsigned long)pfU64(self); }
+- (NSInteger)integerValue { return (NSInteger)pfSat64(self); }
+- (NSUInteger)unsignedIntegerValue { return (NSUInteger)pfU64(self); }
 - (float)floatValue { return _type == 'f' ? _v.f : (float)pfDouble(self); }
 - (double)doubleValue { return pfDouble(self); }
 - (BOOL)boolValue { return pfIsFloat(_type) ? pfDouble(self) != 0.0 : pfInt128(self) != 0; }
 
-/* shortest text that reads back as the same value (15, 16 then 17 digits for a double; 6, 7 .. 9 for a float) */
 - (NSString *)description {
     char b[64];
     if (_type == 'f' || _type == 'd') {
         double d = pfDouble(self);
         if (isnan(d)) return @"nan";
         if (isinf(d)) return d < 0 ? @"-inf" : @"inf";
-        int from = _type == 'f' ? 6 : 15, to = _type == 'f' ? 9 : 17;
-        for (int p = from; p <= to; p++) { snprintf(b, sizeof b, "%.*g", p, d); if (_type == 'f' ? strtof(b, NULL) == _v.f : strtod(b, NULL) == d) break; }
+        snprintf(b, sizeof b, _type == 'f' ? "%.7g" : "%.16g", d);   /* measured: 7 digits for a float, 16 for a double */
         return [NSString stringWithUTF8String:b];
     }
     if (_type == 'Q') snprintf(b, sizeof b, "%llu", (unsigned long long)_v.u); else snprintf(b, sizeof b, "%lld", (long long)_v.s);
@@ -143,9 +149,6 @@ static const double F127 = 170141183460469231731687303715884105728.0;
 }
 - (BOOL)isEqualToNumber:(NSNumber *)o { return [self compare:o] == NSOrderedSame; }
 - (BOOL)isEqual:(id)o { if (o == self) return YES; if (![o isKindOfClass:[NSNumber class]]) return NO; return [self compare:o] == NSOrderedSame; }
-- (NSUInteger)hash {
-    if (!pfIsFloat(_type) && _type != 'Q' && _type != 'q' && _type != 'I') { int i = (int)_v.s; return (NSUInteger)(i > 0 ? i : -i); }
-    return pfHashDouble(pfDouble(self));
-}
+- (NSUInteger)hash { double d = pfDouble(self); if (isinf(d)) return 0; return pfHashDouble(d); }   /* every type hashes as a double (measured on macOS 15) */
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
