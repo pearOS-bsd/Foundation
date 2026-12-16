@@ -3,7 +3,7 @@ CC ?= clang
 OBJCFLAGS ?= -fobjc-arc -Wall -Wno-deprecated-declarations -g -O1
 FOUNDATION_LDFLAGS ?= -framework Foundation
 .PHONY: test clean
-test: build/class_diff build/affine_diff build/uuid_diff build/assert_diff build/procinfo_diff build/notif_diff build/plist_diff
+test: build/class_diff build/affine_diff build/uuid_diff build/assert_diff build/procinfo_diff build/notif_diff build/plist_diff build/data_diff
 	./build/class_diff
 	./build/affine_diff
 	./build/uuid_diff
@@ -11,6 +11,7 @@ test: build/class_diff build/affine_diff build/uuid_diff build/assert_diff build
 	./build/procinfo_diff aa "b c"
 	./build/notif_diff
 	./build/plist_diff
+	./build/data_diff
 build/class_diff: src/NSIndexSet.m src/NSIndexSet.h include/pear_class_rename.h test/class_diff.m
 	@mkdir -p build
 	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSIndexSet.m test/class_diff.m $(FOUNDATION_LDFLAGS)
@@ -32,5 +33,8 @@ build/notif_diff: src/NSNotificationCenter.m src/NSNotificationCenter.h include/
 build/plist_diff: src/NSPropertyListSerialization.m src/NSPropertyListSerialization.h include/pear_class_rename.h test/plist_diff.m
 	@mkdir -p build
 	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSPropertyListSerialization.m test/plist_diff.m $(FOUNDATION_LDFLAGS)
+build/data_diff: src/NSData.m src/NSData.h include/pear_class_rename.h test/data_diff.m
+	@mkdir -p build
+	$(CC) $(OBJCFLAGS) -DPEAR_CLASS_PREFIX=PF -Iinclude -Isrc -o $@ src/NSData.m test/data_diff.m $(FOUNDATION_LDFLAGS)
 clean:
 	rm -rf build
