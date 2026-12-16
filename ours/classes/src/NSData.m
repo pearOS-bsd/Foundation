@@ -22,11 +22,16 @@ static NSError *pfCocoaError(int err, NSString *path, BOOL write) {
     return [NSError errorWithDomain:NSCocoaErrorDomain code:code userInfo:ui];
 }
 
-static void pfRange(NSString *sel, NSRange r, NSUInteger len, Class c) {
+/* zeroOk: an empty range is accepted wherever it is (measured for subdataWithRange: and getBytes:range:) */
+static void pfRange2(NSString *sel, NSRange r, NSUInteger len, Class c, BOOL zeroOk, BOOL locationText) {
+    if (zeroOk && r.length == 0) return;
+    if (locationText && r.location > len)
+        [NSException raise:NSRangeException format:@"*** -[%s %@]: location %lu exceeds data length %lu", class_getName(c), sel, (unsigned long)r.location, (unsigned long)len];
     if (r.location > len || r.length > len - r.location)
         [NSException raise:NSRangeException format:@"*** -[%s %@]: range {%lu, %lu} exceeds data length %lu",
          class_getName(c), sel, (unsigned long)r.location, (unsigned long)r.length, (unsigned long)len];
 }
+static void pfRange(NSString *sel, NSRange r, NSUInteger len, Class c) { pfRange2(sel, r, len, c, NO, NO); }
 
 static const char b64tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -89,7 +94,7 @@ static const char b64tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 - (NSUInteger)length { return _length; }
 - (const void *)bytes { return _bytes; }
 - (void)getBytes:(void *)buf length:(NSUInteger)n { memcpy(buf, _bytes, n < _length ? n : _length); }
-- (void)getBytes:(void *)buf range:(NSRange)r { pfRange(@"getBytes:range:", r, _length, object_getClass(self)); memcpy(buf, _bytes + r.location, r.length); }
+- (void)getBytes:(void *)buf range:(NSRange)r { pfRange2(@"getBytes:range:", r, _length, object_getClass(self), YES, NO); memcpy(buf, _bytes + r.location, r.length); }
 - (BOOL)isEqualToData:(NSData *)o {
     if (o == self) return YES;
     if (!o || o.length != _length) return NO;
@@ -98,7 +103,7 @@ static const char b64tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 - (BOOL)isEqual:(id)o { return o == self || ([o isKindOfClass:[NSData class]] && [self isEqualToData:o]); }
 - (NSUInteger)hash { return CFHashBytes(_bytes, (CFIndex)(_length < 80 ? _length : 80)); }
 - (NSData *)subdataWithRange:(NSRange)r {
-    pfRange(@"subdataWithRange:", r, _length, object_getClass(self));
+    pfRange2(@"subdataWithRange:", r, _length, object_getClass(self), YES, NO);
     return [[NSData alloc] initWithBytes:_bytes + r.location length:r.length];
 }
 - (id)copyWithZone:(NSZone *)z { return _mutable ? [[NSData alloc] initWithBytes:_bytes length:_length] : self; }
@@ -150,7 +155,7 @@ static const char b64tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 
 - (NSRange)rangeOfData:(NSData *)find options:(NSDataSearchOptions)mask range:(NSRange)r {
     if (!find) [NSException raise:NSInvalidArgumentException format:@"*** -[%s rangeOfData:options:range:]: nil data argument", class_getName(object_getClass(self))];
-    pfRange(@"rangeOfData:options:range:", r, _length, object_getClass(self));
+    pfRange2(@"rangeOfData:options:range:", r, _length, object_getClass(self), NO, YES);
     NSUInteger fl = find.length;
     if (fl == 0 || fl > r.length) return NSMakeRange(NSNotFound, 0);
     const uint8_t *fp = find.bytes, *base = _bytes + r.location;
@@ -172,7 +177,9 @@ static const char b64tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
     return [[NSString alloc] initWithData:[self base64EncodedDataWithOptions:o] encoding:NSASCIIStringEncoding];
 }
 - (NSData *)base64EncodedDataWithOptions:(NSDataBase64EncodingOptions)o {
-    NSUInteger line = (o & NSDataBase64Encoding64CharacterLineLength) ? 64 : (o & NSDataBase64Encoding76CharacterLineLength) ? 76 : 0;
+    /* both line lengths together: no wrapping (measured) */
+    BOOL l64 = (o & NSDataBase64Encoding64CharacterLineLength) != 0, l76 = (o & NSDataBase64Encoding76CharacterLineLength) != 0;
+    NSUInteger line = (l64 && l76) ? 0 : l64 ? 64 : l76 ? 76 : 0;
     const char *eol = "\r\n"; NSUInteger eolLen = 2;
     BOOL cr = (o & NSDataBase64EncodingEndLineWithCarriageReturn) != 0, lf = (o & NSDataBase64EncodingEndLineWithLineFeed) != 0;
     if (cr && !lf) { eol = "\r"; eolLen = 1; } else if (lf && !cr) { eol = "\n"; eolLen = 1; }

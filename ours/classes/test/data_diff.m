@@ -9,7 +9,7 @@
 #undef NSData
 #undef NSMutableData
 
-static long g_cases, g_bad; static int SHOW = 60;
+static long g_cases, g_bad; static int SHOW = 400;
 #define BAD(...) do { g_bad++; if (g_bad <= SHOW) { printf("  MISMATCH: "); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 static NSString *norm(NSString *d) {
