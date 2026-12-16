@@ -16,5 +16,5 @@ jobs:
       - name: Probe
         working-directory: ours/classes
         run: |
-          make build/notif_diff
+          sw_vers; make build/notif_diff
           FN_PROBE=1 ./build/notif_diff 1 || true
