@@ -20,20 +20,33 @@ static double pfDouble(const NSNumber *n) {
     if (n->_type == 'Q') return (double)n->_v.u;
     return (double)n->_v.s;
 }
-/* the conversions of CFNumberGetValue: an integer to a narrower integer is cut (compat behaviour), a float is clamped to the target's range */
-/* an integer getter of a float: the value is clamped to 64 bits, then cut to the width asked (measured: 2.4e20 gives -1 as char, short, int) */
-static inline int64_t pfSat64(const NSNumber *n) {
-    if (pfIsFloat(n->_type)) { double d = pfDouble(n); return (d < -9223372036854775808.0) ? INT64_MIN : (9223372036854775807.0 <= d) ? INT64_MAX : isnan(d) ? 0 : (int64_t)d; }
+/* The integer getters of macOS call CFNumberGetValue (compat conversions, read from the decompiled macOS 15 CoreFoundation):
+   - a float or double that is an integer in [-2^55, 2^55) (not -0.0) is a tagged pointer there and converts by plain casts of that integer;
+   - any other float converts like x86 code: SInt8 and SInt16 through a 32 bit cvttsd2si, SInt32 and SInt64 through a 64 bit one (out of range or NaN gives
+     the "indefinite" value 0x80..0, so 1e20 gives 0 as char, short and int and INT64_MIN as long long);
+   - SInt128 (unsigned long long getters) splits the double into a high and a low 64 bit word with floor and an unsigned conversion that overflows to 0x8000000000000000. */
+static inline int64_t pfCvt64(double d) { return (d != d || d >= 9223372036854775808.0 || d < -9223372036854775808.0) ? INT64_MIN : (int64_t)d; }
+static inline int32_t pfCvt32(double d) { return (d != d || d >= 2147483648.0 || d <= -2147483649.0) ? INT32_MIN : (int32_t)d; }
+static inline BOOL pfTagged(double d, int64_t *lv) {
+    if (d == d && !(d == 0.0 && signbit(d)) && d >= -36028797018963968.0 && d < 36028797018963968.0 && d == (double)(int64_t)d) { *lv = (int64_t)d; return YES; }
+    return NO;
+}
+/* the value a getter of 8 or 16 bits (narrow) or of 32 and 64 bits sees; the caller cuts it to its width */
+static inline int64_t pfSatW(const NSNumber *n, BOOL narrow) {
+    if (pfIsFloat(n->_type)) { double d = pfDouble(n); int64_t lv; if (pfTagged(d, &lv)) return lv; return narrow ? (int64_t)pfCvt32(d) : pfCvt64(d); }
     return n->_type == 'Q' ? (int64_t)n->_v.u : n->_v.s;
 }
-/* the unsigned 64 bit getter of a float wraps round (measured: 2.4146e20 gives 2.4146e20 - 13 * 2^64, a negative value is added to 2^64 as a double) */
+static inline int64_t pfSat64(const NSNumber *n) { return pfSatW(n, NO); }
 static inline uint64_t pfU64(const NSNumber *n) {
     if (!pfIsFloat(n->_type)) return n->_type == 'Q' ? n->_v.u : (uint64_t)n->_v.s;
     double d = pfDouble(n);
-    if (isnan(d) || isinf(d)) return (uint64_t)pfSat64(n);
-    d = fmod(d, 18446744073709551616.0);
-    if (d < 0) d += 18446744073709551616.0;
-    return d >= 18446744073709551616.0 ? 0 : d >= 9223372036854775808.0 ? (uint64_t)(d - 9223372036854775808.0) + 0x8000000000000000ULL : (uint64_t)(int64_t)d;
+    int64_t lv;
+    if (pfTagged(d, &lv)) return (uint64_t)lv;
+    if (!(d >= -1.7014118346046923e38)) return 0;
+    if (!(d < 1.7014118346046923e38)) return 0xFFF8000000000000ULL;
+    double rem = d - floor(d * 5.421010862427522e-20) * 18446744073709551616.0;
+    int64_t u = pfCvt64(rem);
+    return ((uint64_t)pfCvt64(rem - 9223372036854775808.0) & (uint64_t)(u >> 63)) | (uint64_t)u;
 }
 
 /* the hash of a double as CoreFoundation makes it (see NSDate.m) */
@@ -92,10 +105,10 @@ static NSUInteger pfHashDouble(double v) {
     case 'q': *(int64_t *)p = _v.s; break; case 'Q': *(uint64_t *)p = _v.u; break;
     case 'f': *(float *)p = _v.f; break; default: *(double *)p = _v.d; break; }
 }
-- (char)charValue { return (char)pfSat64(self); }
-- (unsigned char)unsignedCharValue { return (unsigned char)pfSat64(self); }
-- (short)shortValue { return (short)pfSat64(self); }
-- (unsigned short)unsignedShortValue { return (unsigned short)pfSat64(self); }
+- (char)charValue { return (char)pfSatW(self, YES); }
+- (unsigned char)unsignedCharValue { return (unsigned char)pfSatW(self, YES); }
+- (short)shortValue { return (short)pfSatW(self, YES); }
+- (unsigned short)unsignedShortValue { return (unsigned short)pfSatW(self, YES); }
 - (int)intValue { return (int)pfSat64(self); }
 - (unsigned int)unsignedIntValue { return (unsigned int)pfSat64(self); }
 - (long long)longLongValue { return pfSat64(self); }
