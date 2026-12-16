@@ -13,8 +13,8 @@ extern CFHashCode CFHashBytes(uint8_t *bytes, CFIndex length);
 
 static NSError *pfCocoaError(int err, NSString *path, BOOL write) {
     NSInteger code;
-    if (write) code = err == ENOENT ? NSFileNoSuchFileError : (err == EACCES || err == EPERM || err == EROFS) ? NSFileWriteNoPermissionError :
-                      err == ENOSPC ? NSFileWriteOutOfSpaceError : err == EEXIST ? NSFileWriteFileExistsError : NSFileWriteUnknownError;
+    if (write) code = err == ENOENT ? NSFileNoSuchFileError : (err == EACCES || err == EPERM) ? NSFileWriteNoPermissionError :
+                      err == ENOSPC ? NSFileWriteOutOfSpaceError : err == EROFS ? NSFileWriteVolumeReadOnlyError : err == EEXIST ? NSFileWriteFileExistsError : NSFileWriteUnknownError;
     else code = err == ENOENT ? NSFileReadNoSuchFileError : (err == EACCES || err == EPERM) ? NSFileReadNoPermissionError : NSFileReadUnknownError;
     NSMutableDictionary *ui = [NSMutableDictionary dictionary];
     if (path) ui[NSFilePathErrorKey] = path;
@@ -68,7 +68,7 @@ static const char b64tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 }
 - (instancetype)initWithContentsOfFile:(NSString *)p { return [self initWithContentsOfFile:p options:0 error:NULL]; }
 - (instancetype)initWithContentsOfFile:(NSString *)path options:(NSDataReadingOptions)o error:(NSError **)err {
-    const char *cp = path.fileSystemRepresentation;
+    const char *cp = path.length ? path.fileSystemRepresentation : NULL;   /* the empty path makes fileSystemRepresentation raise */
     int fd = cp ? open(cp, O_RDONLY) : -1;
     int e = cp ? errno : ENOENT;
     struct stat st;
@@ -130,7 +130,7 @@ static const char b64tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 
 - (BOOL)writeToFile:(NSString *)p atomically:(BOOL)a { return [self writeToFile:p options:a ? NSDataWritingAtomic : 0 error:NULL]; }
 - (BOOL)writeToFile:(NSString *)path options:(NSDataWritingOptions)o error:(NSError **)err {
-    const char *cp = path.fileSystemRepresentation;
+    const char *cp = path.length ? path.fileSystemRepresentation : NULL;
     if (!cp) { if (err) *err = pfCocoaError(ENOENT, path, YES); return NO; }
     BOOL atomic = (o & NSDataWritingAtomic) != 0, noOver = (o & NSDataWritingWithoutOverwriting) != 0;
     char tmp[PATH_MAX + 32];

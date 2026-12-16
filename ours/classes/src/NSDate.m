@@ -12,8 +12,6 @@ static NSTimeInterval pfNow(void) {
     return (NSTimeInterval)tv.tv_sec - PF_REFERENCE_TO_1970 + (NSTimeInterval)tv.tv_usec / 1000000.0;
 }
 
-#define PF_NEED(o, sel) if (!(o)) [NSException raise:NSInvalidArgumentException format:@"*** -[%s " sel "]: date cannot be nil", class_getName(object_getClass(self))]
-
 @implementation NSDate
 + (instancetype)date { return [[self alloc] init]; }
 + (instancetype)now { return [[self alloc] init]; }
@@ -27,16 +25,16 @@ static NSTimeInterval pfNow(void) {
 - (instancetype)initWithTimeIntervalSinceReferenceDate:(NSTimeInterval)t { self = [super init]; if (self) _time = t; return self; }
 - (instancetype)initWithTimeIntervalSinceNow:(NSTimeInterval)s { return [self initWithTimeIntervalSinceReferenceDate:pfNow() + s]; }
 - (instancetype)initWithTimeIntervalSince1970:(NSTimeInterval)s { return [self initWithTimeIntervalSinceReferenceDate:s - PF_REFERENCE_TO_1970]; }
-- (instancetype)initWithTimeInterval:(NSTimeInterval)s sinceDate:(NSDate *)d { PF_NEED(d, "initWithTimeInterval:sinceDate:"); return [self initWithTimeIntervalSinceReferenceDate:d->_time + s]; }
+- (instancetype)initWithTimeInterval:(NSTimeInterval)s sinceDate:(NSDate *)d { return [self initWithTimeIntervalSinceReferenceDate:(d ? d->_time : 0) + s];   /* a nil date counts as 0 (a message to nil), as Apple's does not raise */ }
 - (NSTimeInterval)timeIntervalSinceReferenceDate { return _time; }
 - (NSTimeInterval)timeIntervalSinceNow { return _time - pfNow(); }
 - (NSTimeInterval)timeIntervalSince1970 { return _time + PF_REFERENCE_TO_1970; }
-- (NSTimeInterval)timeIntervalSinceDate:(NSDate *)o { PF_NEED(o, "timeIntervalSinceDate:"); return _time - o->_time; }
+- (NSTimeInterval)timeIntervalSinceDate:(NSDate *)o { return _time - (o ? o->_time : 0); }
 - (instancetype)dateByAddingTimeInterval:(NSTimeInterval)t { return [[[self class] alloc] initWithTimeIntervalSinceReferenceDate:_time + t]; }
 /* as compare: answers: equal (and not comparable) gives the receiver */
 - (NSDate *)earlierDate:(NSDate *)o { return [self compare:o] == NSOrderedDescending ? o : self; }
 - (NSDate *)laterDate:(NSDate *)o { return [self compare:o] == NSOrderedAscending ? o : self; }
-- (NSComparisonResult)compare:(NSDate *)o { PF_NEED(o, "compare:"); return _time < o->_time ? NSOrderedAscending : _time > o->_time ? NSOrderedDescending : NSOrderedSame; }
+- (NSComparisonResult)compare:(NSDate *)o { NSTimeInterval ot = o ? o->_time : 0; return _time < ot ? NSOrderedAscending : _time > ot ? NSOrderedDescending : NSOrderedSame; }
 - (BOOL)isEqualToDate:(NSDate *)o { return o && _time == o->_time; }
 - (BOOL)isEqual:(id)o { return o == self || ([o isKindOfClass:[NSDate class]] && _time == ((NSDate *)o)->_time); }
 /* the hash of a double as CoreFoundation makes it (CFNumber, CFDate): Knuth's factor on the rounded value plus the fraction scaled to the word */
