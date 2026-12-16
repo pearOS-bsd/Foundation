@@ -3,6 +3,8 @@
  * base64, file I/O errors, archives.  Copyright (c) pearOS contributors. BSD-2-Clause. */
 #import <Foundation/Foundation.h>
 #include <stdlib.h>
+#include <unistd.h>
+#include <sys/stat.h>
 #include "NSData.h"
 #undef NSData
 #undef NSMutableData
