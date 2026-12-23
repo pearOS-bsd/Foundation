@@ -1,0 +1,34 @@
+name: foundation-functions-diff
+# Runs the same inputs through Apple's Foundation (the macOS runner's) and ours
+# (ours/functions, built with the pear_ prefix) and fails on any difference.
+on:
+  push:
+    paths: ['ours/functions/**', 'ours/classes/**', '.github/workflows/functions-diff.yml']
+  pull_request:
+    paths: ['ours/functions/**', 'ours/classes/**']
+  workflow_dispatch:
+jobs:
+  diff:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-latest]   # x86_64 (the Mac VM's architecture) and arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Differential test, Apple vs ours
+        working-directory: ours/functions
+        run: make test
+      - name: Interposer dylib builds and takes over Apple's symbols
+        working-directory: ours/functions
+        run: |
+          make interpose
+          clang -fobjc-arc -framework Foundation -o build/interpose_check test/interpose_check.m
+          ./build/interpose_check > build/plain.txt 2>&1 || true
+          PEAR_INTERPOSE_REPORT=1 DYLD_INSERT_LIBRARIES=$PWD/build/libpearFoundationFunctions.dylib ./build/interpose_check > build/interposed.txt 2>&1 || true
+          cat build/plain.txt build/interposed.txt
+          grep -q "image libpearFoundationFunctions.dylib" build/interposed.txt
+          ! grep -q "image libpearFoundationFunctions.dylib" build/plain.txt
+      - name: Classes, Apple vs ours in lockstep (NSIndexSet, NSMutableIndexSet)
+        working-directory: ours/classes
+        run: make test

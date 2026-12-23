@@ -1,0 +1,344 @@
+home=/Users/alex
+tmp=/var/folders/qw/kcrgf49d0mz21m74tsv6q6fr0000gn/T/
+root=/
+user=alex full=Alexandru Balan
+dir 1 mask 1 exp 0: ~/Applications
+dir 1 mask 2 exp 0: /Applications
+dir 1 mask 4 exp 0: /Network/Applications
+dir 1 mask 8 exp 0: /System/Applications|/System/Cryptexes/App/System/Applications
+dir 1 mask ffff exp 0: ~/Applications|/Applications|/Network/Applications|/System/Cryptexes/App/System/Applications|/System/Cryptexes/OS/System/Applications|/System/Applications
+dir 1 mask 3 exp 0: ~/Applications|/Applications
+dir 1 mask 5 exp 0: ~/Applications|/Network/Applications
+dir 1 mask 7 exp 0: ~/Applications|/Applications|/Network/Applications
+dir 1 mask 1 exp 1: /Users/alex/Applications
+dir 1 mask 2 exp 1: /Applications
+dir 1 mask 4 exp 1: /Network/Applications
+dir 1 mask 8 exp 1: /System/Applications|/System/Cryptexes/App/System/Applications
+dir 1 mask ffff exp 1: /Users/alex/Applications|/Applications|/Network/Applications|/System/Cryptexes/App/System/Applications|/System/Cryptexes/OS/System/Applications|/System/Applications
+dir 1 mask 3 exp 1: /Users/alex/Applications|/Applications
+dir 1 mask 5 exp 1: /Users/alex/Applications|/Network/Applications
+dir 1 mask 7 exp 1: /Users/alex/Applications|/Applications|/Network/Applications
+dir 2 mask 1 exp 0: ~/Applications/Demos
+dir 2 mask 2 exp 0: /Applications/Demos
+dir 2 mask 4 exp 0: /Network/Applications/Demos
+dir 2 mask 8 exp 0: /Applications/Demos
+dir 2 mask ffff exp 0: ~/Applications/Demos|/Applications/Demos|/Network/Applications/Demos
+dir 2 mask 3 exp 0: ~/Applications/Demos|/Applications/Demos
+dir 2 mask 5 exp 0: ~/Applications/Demos|/Network/Applications/Demos
+dir 2 mask 7 exp 0: ~/Applications/Demos|/Applications/Demos|/Network/Applications/Demos
+dir 2 mask 1 exp 1: /Users/alex/Applications/Demos
+dir 2 mask 2 exp 1: /Applications/Demos
+dir 2 mask 4 exp 1: /Network/Applications/Demos
+dir 2 mask 8 exp 1: /Applications/Demos
+dir 2 mask ffff exp 1: /Users/alex/Applications/Demos|/Applications/Demos|/Network/Applications/Demos
+dir 2 mask 3 exp 1: /Users/alex/Applications/Demos|/Applications/Demos
+dir 2 mask 5 exp 1: /Users/alex/Applications/Demos|/Network/Applications/Demos
+dir 2 mask 7 exp 1: /Users/alex/Applications/Demos|/Applications/Demos|/Network/Applications/Demos
+dir 3 mask 1 exp 0: ~/Developer/Applications
+dir 3 mask 2 exp 0: /Developer/Applications
+dir 3 mask 4 exp 0: /Network/Developer/Applications
+dir 3 mask 8 exp 0: /Developer/Applications
+dir 3 mask ffff exp 0: ~/Developer/Applications|/Developer/Applications|/Network/Developer/Applications
+dir 3 mask 3 exp 0: ~/Developer/Applications|/Developer/Applications
+dir 3 mask 5 exp 0: ~/Developer/Applications|/Network/Developer/Applications
+dir 3 mask 7 exp 0: ~/Developer/Applications|/Developer/Applications|/Network/Developer/Applications
+dir 3 mask 1 exp 1: /Users/alex/Developer/Applications
+dir 3 mask 2 exp 1: /Developer/Applications
+dir 3 mask 4 exp 1: /Network/Developer/Applications
+dir 3 mask 8 exp 1: /Developer/Applications
+dir 3 mask ffff exp 1: /Users/alex/Developer/Applications|/Developer/Applications|/Network/Developer/Applications
+dir 3 mask 3 exp 1: /Users/alex/Developer/Applications|/Developer/Applications
+dir 3 mask 5 exp 1: /Users/alex/Developer/Applications|/Network/Developer/Applications
+dir 3 mask 7 exp 1: /Users/alex/Developer/Applications|/Developer/Applications|/Network/Developer/Applications
+dir 4 mask 1 exp 0: ~/Applications/Utilities
+dir 4 mask 2 exp 0: /Applications/Utilities
+dir 4 mask 4 exp 0: /Network/Applications/Utilities
+dir 4 mask 8 exp 0: /System/Applications/Utilities|/System/Cryptexes/App/System/Applications/Utilities
+dir 4 mask ffff exp 0: ~/Applications/Utilities|/Applications/Utilities|/Network/Applications/Utilities|/System/Cryptexes/App/System/Applications/Utilities|/System/Cryptexes/OS/System/Applications/Utilities|/System/Applications/Utilities
+dir 4 mask 3 exp 0: ~/Applications/Utilities|/Applications/Utilities
+dir 4 mask 5 exp 0: ~/Applications/Utilities|/Network/Applications/Utilities
+dir 4 mask 7 exp 0: ~/Applications/Utilities|/Applications/Utilities|/Network/Applications/Utilities
+dir 4 mask 1 exp 1: /Users/alex/Applications/Utilities
+dir 4 mask 2 exp 1: /Applications/Utilities
+dir 4 mask 4 exp 1: /Network/Applications/Utilities
+dir 4 mask 8 exp 1: /System/Applications/Utilities|/System/Cryptexes/App/System/Applications/Utilities
+dir 4 mask ffff exp 1: /Users/alex/Applications/Utilities|/Applications/Utilities|/Network/Applications/Utilities|/System/Cryptexes/App/System/Applications/Utilities|/System/Cryptexes/OS/System/Applications/Utilities|/System/Applications/Utilities
+dir 4 mask 3 exp 1: /Users/alex/Applications/Utilities|/Applications/Utilities
+dir 4 mask 5 exp 1: /Users/alex/Applications/Utilities|/Network/Applications/Utilities
+dir 4 mask 7 exp 1: /Users/alex/Applications/Utilities|/Applications/Utilities|/Network/Applications/Utilities
+dir 5 mask 1 exp 0: ~/Library
+dir 5 mask 2 exp 0: /Library
+dir 5 mask 4 exp 0: /Network/Library
+dir 5 mask 8 exp 0: /System/Library|/System/Cryptexes/App/System/Library
+dir 5 mask ffff exp 0: ~/Library|/Library|/Network/Library|/System/Cryptexes/App/System/Library|/System/Cryptexes/OS/System/Library|/System/Library
+dir 5 mask 3 exp 0: ~/Library|/Library
+dir 5 mask 5 exp 0: ~/Library|/Network/Library
+dir 5 mask 7 exp 0: ~/Library|/Library|/Network/Library
+dir 5 mask 1 exp 1: /Users/alex/Library
+dir 5 mask 2 exp 1: /Library
+dir 5 mask 4 exp 1: /Network/Library
+dir 5 mask 8 exp 1: /System/Library|/System/Cryptexes/App/System/Library
+dir 5 mask ffff exp 1: /Users/alex/Library|/Library|/Network/Library|/System/Cryptexes/App/System/Library|/System/Cryptexes/OS/System/Library|/System/Library
+dir 5 mask 3 exp 1: /Users/alex/Library|/Library
+dir 5 mask 5 exp 1: /Users/alex/Library|/Network/Library
+dir 5 mask 7 exp 1: /Users/alex/Library|/Library|/Network/Library
+dir 6 mask 1 exp 0: ~/Developer
+dir 6 mask 2 exp 0: /Developer
+dir 6 mask 4 exp 0: /Network/Developer
+dir 6 mask 8 exp 0: /Developer
+dir 6 mask ffff exp 0: ~/Developer|/Developer|/Network/Developer
+dir 6 mask 3 exp 0: ~/Developer|/Developer
+dir 6 mask 5 exp 0: ~/Developer|/Network/Developer
+dir 6 mask 7 exp 0: ~/Developer|/Developer|/Network/Developer
+dir 6 mask 1 exp 1: /Users/alex/Developer
+dir 6 mask 2 exp 1: /Developer
+dir 6 mask 4 exp 1: /Network/Developer
+dir 6 mask 8 exp 1: /Developer
+dir 6 mask ffff exp 1: /Users/alex/Developer|/Developer|/Network/Developer
+dir 6 mask 3 exp 1: /Users/alex/Developer|/Developer
+dir 6 mask 5 exp 1: /Users/alex/Developer|/Network/Developer
+dir 6 mask 7 exp 1: /Users/alex/Developer|/Developer|/Network/Developer
+dir 7 mask 2 exp 0: /Users
+dir 7 mask 4 exp 0: /Network/Users
+dir 7 mask ffff exp 0: /Users|/Network/Users
+dir 7 mask 3 exp 0: /Users
+dir 7 mask 5 exp 0: /Network/Users
+dir 7 mask 7 exp 0: /Users|/Network/Users
+dir 7 mask 2 exp 1: /Users
+dir 7 mask 4 exp 1: /Network/Users
+dir 7 mask ffff exp 1: /Users|/Network/Users
+dir 7 mask 3 exp 1: /Users
+dir 7 mask 5 exp 1: /Network/Users
+dir 7 mask 7 exp 1: /Users|/Network/Users
+dir 8 mask 1 exp 0: ~/Library/Documentation
+dir 8 mask 2 exp 0: /Library/Documentation
+dir 8 mask 4 exp 0: /Network/Library/Documentation
+dir 8 mask 8 exp 0: /System/Library/Documentation|/System/Cryptexes/App/System/Library/Documentation
+dir 8 mask ffff exp 0: ~/Library/Documentation|/Library/Documentation|/Network/Library/Documentation|/System/Cryptexes/App/System/Library/Documentation|/System/Cryptexes/OS/System/Library/Documentation|/System/Library/Documentation
+dir 8 mask 3 exp 0: ~/Library/Documentation|/Library/Documentation
+dir 8 mask 5 exp 0: ~/Library/Documentation|/Network/Library/Documentation
+dir 8 mask 7 exp 0: ~/Library/Documentation|/Library/Documentation|/Network/Library/Documentation
+dir 8 mask 1 exp 1: /Users/alex/Library/Documentation
+dir 8 mask 2 exp 1: /Library/Documentation
+dir 8 mask 4 exp 1: /Network/Library/Documentation
+dir 8 mask 8 exp 1: /System/Library/Documentation|/System/Cryptexes/App/System/Library/Documentation
+dir 8 mask ffff exp 1: /Users/alex/Library/Documentation|/Library/Documentation|/Network/Library/Documentation|/System/Cryptexes/App/System/Library/Documentation|/System/Cryptexes/OS/System/Library/Documentation|/System/Library/Documentation
+dir 8 mask 3 exp 1: /Users/alex/Library/Documentation|/Library/Documentation
+dir 8 mask 5 exp 1: /Users/alex/Library/Documentation|/Network/Library/Documentation
+dir 8 mask 7 exp 1: /Users/alex/Library/Documentation|/Library/Documentation|/Network/Library/Documentation
+dir 9 mask 1 exp 0: ~/Documents
+dir 9 mask ffff exp 0: ~/Documents
+dir 9 mask 3 exp 0: ~/Documents
+dir 9 mask 5 exp 0: ~/Documents
+dir 9 mask 7 exp 0: ~/Documents
+dir 9 mask 1 exp 1: /Users/alex/Documents
+dir 9 mask ffff exp 1: /Users/alex/Documents
+dir 9 mask 3 exp 1: /Users/alex/Documents
+dir 9 mask 5 exp 1: /Users/alex/Documents
+dir 9 mask 7 exp 1: /Users/alex/Documents
+dir 10 mask 8 exp 0: /System/Library/CoreServices|/System/Cryptexes/App/System/Library/CoreServices
+dir 10 mask ffff exp 0: /System/Cryptexes/App/System/Library/CoreServices|/System/Cryptexes/OS/System/Library/CoreServices|/System/Library/CoreServices
+dir 10 mask 8 exp 1: /System/Library/CoreServices|/System/Cryptexes/App/System/Library/CoreServices
+dir 10 mask ffff exp 1: /System/Cryptexes/App/System/Library/CoreServices|/System/Cryptexes/OS/System/Library/CoreServices|/System/Library/CoreServices
+dir 11 mask 1 exp 0: ~/Library/Autosave Information
+dir 11 mask ffff exp 0: ~/Library/Autosave Information
+dir 11 mask 3 exp 0: ~/Library/Autosave Information
+dir 11 mask 5 exp 0: ~/Library/Autosave Information
+dir 11 mask 7 exp 0: ~/Library/Autosave Information
+dir 11 mask 1 exp 1: /Users/alex/Library/Autosave Information
+dir 11 mask ffff exp 1: /Users/alex/Library/Autosave Information
+dir 11 mask 3 exp 1: /Users/alex/Library/Autosave Information
+dir 11 mask 5 exp 1: /Users/alex/Library/Autosave Information
+dir 11 mask 7 exp 1: /Users/alex/Library/Autosave Information
+dir 12 mask 1 exp 0: ~/Desktop
+dir 12 mask ffff exp 0: ~/Desktop
+dir 12 mask 3 exp 0: ~/Desktop
+dir 12 mask 5 exp 0: ~/Desktop
+dir 12 mask 7 exp 0: ~/Desktop
+dir 12 mask 1 exp 1: /Users/alex/Desktop
+dir 12 mask ffff exp 1: /Users/alex/Desktop
+dir 12 mask 3 exp 1: /Users/alex/Desktop
+dir 12 mask 5 exp 1: /Users/alex/Desktop
+dir 12 mask 7 exp 1: /Users/alex/Desktop
+dir 13 mask 1 exp 0: ~/Library/Caches
+dir 13 mask 2 exp 0: /Library/Caches
+dir 13 mask 8 exp 0: /System/Library/Caches
+dir 13 mask ffff exp 0: ~/Library/Caches|/Library/Caches|/System/Library/Caches
+dir 13 mask 3 exp 0: ~/Library/Caches|/Library/Caches
+dir 13 mask 5 exp 0: ~/Library/Caches
+dir 13 mask 7 exp 0: ~/Library/Caches|/Library/Caches
+dir 13 mask 1 exp 1: /Users/alex/Library/Caches
+dir 13 mask 2 exp 1: /Library/Caches
+dir 13 mask 8 exp 1: /System/Library/Caches
+dir 13 mask ffff exp 1: /Users/alex/Library/Caches|/Library/Caches|/System/Library/Caches
+dir 13 mask 3 exp 1: /Users/alex/Library/Caches|/Library/Caches
+dir 13 mask 5 exp 1: /Users/alex/Library/Caches
+dir 13 mask 7 exp 1: /Users/alex/Library/Caches|/Library/Caches
+dir 14 mask 1 exp 0: ~/Library/Application Support
+dir 14 mask 2 exp 0: /Library/Application Support
+dir 14 mask 4 exp 0: /Network/Library/Application Support
+dir 14 mask 8 exp 0: /Library/Application Support
+dir 14 mask ffff exp 0: ~/Library/Application Support|/Library/Application Support|/Network/Library/Application Support
+dir 14 mask 3 exp 0: ~/Library/Application Support|/Library/Application Support
+dir 14 mask 5 exp 0: ~/Library/Application Support|/Network/Library/Application Support
+dir 14 mask 7 exp 0: ~/Library/Application Support|/Library/Application Support|/Network/Library/Application Support
+dir 14 mask 1 exp 1: /Users/alex/Library/Application Support
+dir 14 mask 2 exp 1: /Library/Application Support
+dir 14 mask 4 exp 1: /Network/Library/Application Support
+dir 14 mask 8 exp 1: /Library/Application Support
+dir 14 mask ffff exp 1: /Users/alex/Library/Application Support|/Library/Application Support|/Network/Library/Application Support
+dir 14 mask 3 exp 1: /Users/alex/Library/Application Support|/Library/Application Support
+dir 14 mask 5 exp 1: /Users/alex/Library/Application Support|/Network/Library/Application Support
+dir 14 mask 7 exp 1: /Users/alex/Library/Application Support|/Library/Application Support|/Network/Library/Application Support
+dir 15 mask 1 exp 0: ~/Downloads
+dir 15 mask ffff exp 0: ~/Downloads
+dir 15 mask 3 exp 0: ~/Downloads
+dir 15 mask 5 exp 0: ~/Downloads
+dir 15 mask 7 exp 0: ~/Downloads
+dir 15 mask 1 exp 1: /Users/alex/Downloads
+dir 15 mask ffff exp 1: /Users/alex/Downloads
+dir 15 mask 3 exp 1: /Users/alex/Downloads
+dir 15 mask 5 exp 1: /Users/alex/Downloads
+dir 15 mask 7 exp 1: /Users/alex/Downloads
+dir 16 mask 1 exp 0: ~/Library/Input Methods
+dir 16 mask 2 exp 0: /Library/Input Methods
+dir 16 mask 4 exp 0: /Network/Library/Input Methods
+dir 16 mask 8 exp 0: /System/Library/Input Methods|/System/Cryptexes/App/System/Library/Input Methods
+dir 16 mask ffff exp 0: ~/Library/Input Methods|/Library/Input Methods|/Network/Library/Input Methods|/System/Cryptexes/App/System/Library/Input Methods|/System/Cryptexes/OS/System/Library/Input Methods|/System/Library/Input Methods
+dir 16 mask 3 exp 0: ~/Library/Input Methods|/Library/Input Methods
+dir 16 mask 5 exp 0: ~/Library/Input Methods|/Network/Library/Input Methods
+dir 16 mask 7 exp 0: ~/Library/Input Methods|/Library/Input Methods|/Network/Library/Input Methods
+dir 16 mask 1 exp 1: /Users/alex/Library/Input Methods
+dir 16 mask 2 exp 1: /Library/Input Methods
+dir 16 mask 4 exp 1: /Network/Library/Input Methods
+dir 16 mask 8 exp 1: /System/Library/Input Methods|/System/Cryptexes/App/System/Library/Input Methods
+dir 16 mask ffff exp 1: /Users/alex/Library/Input Methods|/Library/Input Methods|/Network/Library/Input Methods|/System/Cryptexes/App/System/Library/Input Methods|/System/Cryptexes/OS/System/Library/Input Methods|/System/Library/Input Methods
+dir 16 mask 3 exp 1: /Users/alex/Library/Input Methods|/Library/Input Methods
+dir 16 mask 5 exp 1: /Users/alex/Library/Input Methods|/Network/Library/Input Methods
+dir 16 mask 7 exp 1: /Users/alex/Library/Input Methods|/Library/Input Methods|/Network/Library/Input Methods
+dir 17 mask 1 exp 0: ~/Movies
+dir 17 mask ffff exp 0: ~/Movies
+dir 17 mask 3 exp 0: ~/Movies
+dir 17 mask 5 exp 0: ~/Movies
+dir 17 mask 7 exp 0: ~/Movies
+dir 17 mask 1 exp 1: /Users/alex/Movies
+dir 17 mask ffff exp 1: /Users/alex/Movies
+dir 17 mask 3 exp 1: /Users/alex/Movies
+dir 17 mask 5 exp 1: /Users/alex/Movies
+dir 17 mask 7 exp 1: /Users/alex/Movies
+dir 18 mask 1 exp 0: ~/Music
+dir 18 mask ffff exp 0: ~/Music
+dir 18 mask 3 exp 0: ~/Music
+dir 18 mask 5 exp 0: ~/Music
+dir 18 mask 7 exp 0: ~/Music
+dir 18 mask 1 exp 1: /Users/alex/Music
+dir 18 mask ffff exp 1: /Users/alex/Music
+dir 18 mask 3 exp 1: /Users/alex/Music
+dir 18 mask 5 exp 1: /Users/alex/Music
+dir 18 mask 7 exp 1: /Users/alex/Music
+dir 19 mask 1 exp 0: ~/Pictures
+dir 19 mask ffff exp 0: ~/Pictures
+dir 19 mask 3 exp 0: ~/Pictures
+dir 19 mask 5 exp 0: ~/Pictures
+dir 19 mask 7 exp 0: ~/Pictures
+dir 19 mask 1 exp 1: /Users/alex/Pictures
+dir 19 mask ffff exp 1: /Users/alex/Pictures
+dir 19 mask 3 exp 1: /Users/alex/Pictures
+dir 19 mask 5 exp 1: /Users/alex/Pictures
+dir 19 mask 7 exp 1: /Users/alex/Pictures
+dir 20 mask 8 exp 0: /System/Library/Printers/PPDs|/System/Cryptexes/App/System/Library/Printers/PPDs
+dir 20 mask ffff exp 0: /System/Cryptexes/App/System/Library/Printers/PPDs|/System/Cryptexes/OS/System/Library/Printers/PPDs|/System/Library/Printers/PPDs
+dir 20 mask 8 exp 1: /System/Library/Printers/PPDs|/System/Cryptexes/App/System/Library/Printers/PPDs
+dir 20 mask ffff exp 1: /System/Cryptexes/App/System/Library/Printers/PPDs|/System/Cryptexes/OS/System/Library/Printers/PPDs|/System/Library/Printers/PPDs
+dir 21 mask 1 exp 0: ~/Public
+dir 21 mask ffff exp 0: ~/Public
+dir 21 mask 3 exp 0: ~/Public
+dir 21 mask 5 exp 0: ~/Public
+dir 21 mask 7 exp 0: ~/Public
+dir 21 mask 1 exp 1: /Users/alex/Public
+dir 21 mask ffff exp 1: /Users/alex/Public
+dir 21 mask 3 exp 1: /Users/alex/Public
+dir 21 mask 5 exp 1: /Users/alex/Public
+dir 21 mask 7 exp 1: /Users/alex/Public
+dir 22 mask 1 exp 0: ~/Library/PreferencePanes
+dir 22 mask 2 exp 0: /Library/PreferencePanes
+dir 22 mask 8 exp 0: /System/Library/PreferencePanes|/System/Cryptexes/App/System/Library/PreferencePanes
+dir 22 mask ffff exp 0: ~/Library/PreferencePanes|/Library/PreferencePanes|/System/Cryptexes/App/System/Library/PreferencePanes|/System/Cryptexes/OS/System/Library/PreferencePanes|/System/Library/PreferencePanes
+dir 22 mask 3 exp 0: ~/Library/PreferencePanes|/Library/PreferencePanes
+dir 22 mask 5 exp 0: ~/Library/PreferencePanes
+dir 22 mask 7 exp 0: ~/Library/PreferencePanes|/Library/PreferencePanes
+dir 22 mask 1 exp 1: /Users/alex/Library/PreferencePanes
+dir 22 mask 2 exp 1: /Library/PreferencePanes
+dir 22 mask 8 exp 1: /System/Library/PreferencePanes|/System/Cryptexes/App/System/Library/PreferencePanes
+dir 22 mask ffff exp 1: /Users/alex/Library/PreferencePanes|/Library/PreferencePanes|/System/Cryptexes/App/System/Library/PreferencePanes|/System/Cryptexes/OS/System/Library/PreferencePanes|/System/Library/PreferencePanes
+dir 22 mask 3 exp 1: /Users/alex/Library/PreferencePanes|/Library/PreferencePanes
+dir 22 mask 5 exp 1: /Users/alex/Library/PreferencePanes
+dir 22 mask 7 exp 1: /Users/alex/Library/PreferencePanes|/Library/PreferencePanes
+dir 100 mask 1 exp 0: ~/Applications|~/Applications/Utilities|~/Developer/Applications|~/Applications/Demos
+dir 100 mask 2 exp 0: /Applications|/Applications/Utilities|/Developer/Applications|/Applications/Demos
+dir 100 mask 4 exp 0: /Network/Applications|/Network/Applications/Utilities|/Network/Developer/Applications|/Network/Applications/Demos
+dir 100 mask 8 exp 0: /System/Applications|/System/Applications/Utilities|/System/Developer/Applications|/System/Applications/Demos|/System/Cryptexes/App/System/Applications|/System/Cryptexes/App/System/Applications/Utilities|/System/Cryptexes/App/System/Developer/Applications|/System/Cryptexes/App/System/Applications/Demos
+dir 100 mask ffff exp 0: ~/Applications|~/Applications/Utilities|~/Developer/Applications|~/Applications/Demos|/Applications|/Applications/Utilities|/Developer/Applications|/Applications/Demos|/Network/Applications|/Network/Applications/Utilities|/Network/Developer/Applications|/Network/Applications/Demos|/System/Cryptexes/App/System/Applications|/System/Cryptexes/App/System/Applications/Utilities|/System/Cryptexes/App/System/Developer/Applications|/System/Cryptexes/App/System/Applications/Demos|/System/Cryptexes/OS/System/Applications|/System/Cryptexes/OS/System/Applications/Utilities|/System/Cryptexes/OS/System/Developer/Applications|/System/Cryptexes/OS/System/Applications/Demos|/System/Applications|/System/Applications/Utilities|/System/Developer/Applications|/System/Applications/Demos
+dir 100 mask 3 exp 0: ~/Applications|~/Applications/Utilities|~/Developer/Applications|~/Applications/Demos|/Applications|/Applications/Utilities|/Developer/Applications|/Applications/Demos
+dir 100 mask 5 exp 0: ~/Applications|~/Applications/Utilities|~/Developer/Applications|~/Applications/Demos|/Network/Applications|/Network/Applications/Utilities|/Network/Developer/Applications|/Network/Applications/Demos
+dir 100 mask 7 exp 0: ~/Applications|~/Applications/Utilities|~/Developer/Applications|~/Applications/Demos|/Applications|/Applications/Utilities|/Developer/Applications|/Applications/Demos|/Network/Applications|/Network/Applications/Utilities|/Network/Developer/Applications|/Network/Applications/Demos
+dir 100 mask 1 exp 1: /Users/alex/Applications|/Users/alex/Applications/Utilities|/Users/alex/Developer/Applications|/Users/alex/Applications/Demos
+dir 100 mask 2 exp 1: /Applications|/Applications/Utilities|/Developer/Applications|/Applications/Demos
+dir 100 mask 4 exp 1: /Network/Applications|/Network/Applications/Utilities|/Network/Developer/Applications|/Network/Applications/Demos
+dir 100 mask 8 exp 1: /System/Applications|/System/Applications/Utilities|/System/Developer/Applications|/System/Applications/Demos|/System/Cryptexes/App/System/Applications|/System/Cryptexes/App/System/Applications/Utilities|/System/Cryptexes/App/System/Developer/Applications|/System/Cryptexes/App/System/Applications/Demos
+dir 100 mask ffff exp 1: /Users/alex/Applications|/Users/alex/Applications/Utilities|/Users/alex/Developer/Applications|/Users/alex/Applications/Demos|/Applications|/Applications/Utilities|/Developer/Applications|/Applications/Demos|/Network/Applications|/Network/Applications/Utilities|/Network/Developer/Applications|/Network/Applications/Demos|/System/Cryptexes/App/System/Applications|/System/Cryptexes/App/System/Applications/Utilities|/System/Cryptexes/App/System/Developer/Applications|/System/Cryptexes/App/System/Applications/Demos|/System/Cryptexes/OS/System/Applications|/System/Cryptexes/OS/System/Applications/Utilities|/System/Cryptexes/OS/System/Developer/Applications|/System/Cryptexes/OS/System/Applications/Demos|/System/Applications|/System/Applications/Utilities|/System/Developer/Applications|/System/Applications/Demos
+dir 100 mask 3 exp 1: /Users/alex/Applications|/Users/alex/Applications/Utilities|/Users/alex/Developer/Applications|/Users/alex/Applications/Demos|/Applications|/Applications/Utilities|/Developer/Applications|/Applications/Demos
+dir 100 mask 5 exp 1: /Users/alex/Applications|/Users/alex/Applications/Utilities|/Users/alex/Developer/Applications|/Users/alex/Applications/Demos|/Network/Applications|/Network/Applications/Utilities|/Network/Developer/Applications|/Network/Applications/Demos
+dir 100 mask 7 exp 1: /Users/alex/Applications|/Users/alex/Applications/Utilities|/Users/alex/Developer/Applications|/Users/alex/Applications/Demos|/Applications|/Applications/Utilities|/Developer/Applications|/Applications/Demos|/Network/Applications|/Network/Applications/Utilities|/Network/Developer/Applications|/Network/Applications/Demos
+dir 101 mask 1 exp 0: ~/Library|~/Developer
+dir 101 mask 2 exp 0: /Library|/Developer
+dir 101 mask 4 exp 0: /Network/Library|/Network/Developer
+dir 101 mask 8 exp 0: /System/Library|/Developer|/System/Cryptexes/App/System/Library|/System/Cryptexes/App/System/Developer
+dir 101 mask ffff exp 0: ~/Library|~/Developer|/Library|/Developer|/Network/Library|/Network/Developer|/System/Cryptexes/App/System/Library|/System/Cryptexes/App/System/Developer|/System/Cryptexes/OS/System/Library|/System/Cryptexes/OS/System/Developer|/System/Library|/Developer
+dir 101 mask 3 exp 0: ~/Library|~/Developer|/Library|/Developer
+dir 101 mask 5 exp 0: ~/Library|~/Developer|/Network/Library|/Network/Developer
+dir 101 mask 7 exp 0: ~/Library|~/Developer|/Library|/Developer|/Network/Library|/Network/Developer
+dir 101 mask 1 exp 1: /Users/alex/Library|/Users/alex/Developer
+dir 101 mask 2 exp 1: /Library|/Developer
+dir 101 mask 4 exp 1: /Network/Library|/Network/Developer
+dir 101 mask 8 exp 1: /System/Library|/Developer|/System/Cryptexes/App/System/Library|/System/Cryptexes/App/System/Developer
+dir 101 mask ffff exp 1: /Users/alex/Library|/Users/alex/Developer|/Library|/Developer|/Network/Library|/Network/Developer|/System/Cryptexes/App/System/Library|/System/Cryptexes/App/System/Developer|/System/Cryptexes/OS/System/Library|/System/Cryptexes/OS/System/Developer|/System/Library|/Developer
+dir 101 mask 3 exp 1: /Users/alex/Library|/Users/alex/Developer|/Library|/Developer
+dir 101 mask 5 exp 1: /Users/alex/Library|/Users/alex/Developer|/Network/Library|/Network/Developer
+dir 101 mask 7 exp 1: /Users/alex/Library|/Users/alex/Developer|/Library|/Developer|/Network/Library|/Network/Developer
+dir 102 mask 1 exp 0: ~/.Trash
+dir 102 mask 2 exp 0: /Users/alex/.Trash
+dir 102 mask ffff exp 0: ~/.Trash|/Users/alex/.Trash
+dir 102 mask 3 exp 0: ~/.Trash|/Users/alex/.Trash
+dir 102 mask 5 exp 0: ~/.Trash
+dir 102 mask 7 exp 0: ~/.Trash|/Users/alex/.Trash
+dir 102 mask 1 exp 1: /Users/alex/.Trash
+dir 102 mask 2 exp 1: /Users/alex/.Trash
+dir 102 mask ffff exp 1: /Users/alex/.Trash|/Users/alex/.Trash
+dir 102 mask 3 exp 1: /Users/alex/.Trash|/Users/alex/.Trash
+dir 102 mask 5 exp 1: /Users/alex/.Trash
+dir 102 mask 7 exp 1: /Users/alex/.Trash|/Users/alex/.Trash
+dir 103 mask 1 exp 0: ~
+dir 103 mask ffff exp 0: ~
+dir 103 mask 3 exp 0: ~
+dir 103 mask 5 exp 0: ~
+dir 103 mask 7 exp 0: ~
+dir 103 mask 1 exp 1: /Users/alex
+dir 103 mask ffff exp 1: /Users/alex
+dir 103 mask 3 exp 1: /Users/alex
+dir 103 mask 5 exp 1: /Users/alex
+dir 103 mask 7 exp 1: /Users/alex
+HOME=/tmp/fakehome -> /Users/alex
+HOME unset -> /Users/alex
+TMPDIR=/tmp/faketmp -> /var/folders/qw/kcrgf49d0mz21m74tsv6q6fr0000gn/T/
+homeforuser(root)=/var/root
+homeforuser(alex)=/Users/alex
+homeforuser(nosuchuser_x)=(nil)
+homeforuser()=(nil)
+homeforuser(nobody)=/var/empty
+homeforuser(daemon)=/var/root
+homeforuser(nil)=/Users/alex
+sel nil=(nil)
+selfromstring nil=0x0 empty=0x600001fb8040
+cls nil=0x0
+strfromclass nil=0x0
