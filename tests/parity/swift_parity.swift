@@ -199,6 +199,14 @@ func attributed() {
     let decoded = try! JSONDecoder().decode(AttributedString.self, from: json)
     S("as.coded", runs(decoded))
     S("as.scope", AttributeScopes.FoundationAttributes.LinkAttribute.name)
+    var m = Morphology()
+    m.number = .pluralFew
+    m.grammaticalGender = .neuter
+    let coder = JSONEncoder()
+    coder.outputFormatting = .sortedKeys
+    S("as.morphology", String(data: try! coder.encode([m, Morphology()]), encoding: .utf8))
+    S("as.morphologyBack", try! JSONDecoder().decode(Morphology.self, from: coder.encode(m)) == m)
+    S("as.inflection", String(data: try! coder.encode([InflectionRule.automatic, .explicit(m)]), encoding: .utf8))
 }
 
 func resources() {

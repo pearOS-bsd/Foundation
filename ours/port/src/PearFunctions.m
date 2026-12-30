@@ -207,3 +207,5 @@ NSString *const NSInflectionAgreementArgumentAttributeName = @"NSInflectionAgree
 NSString *const NSInflectionAgreementConceptAttributeName = @"NSInflectionAgreementConcept";
 NSString *const NSInflectionReferentConceptAttributeName = @"NSInflectionReferentConcept";
 NSString *const NSLocalizedNumberFormatAttributeName = @"NSLocalizedNumberFormat";
+NSString *const NSInflectionRuleAttributeName = @"NSInflect";
+NSString *const NSMorphologyAttributeName = @"NSMorphology";

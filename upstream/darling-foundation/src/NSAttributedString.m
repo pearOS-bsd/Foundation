@@ -754,6 +754,12 @@ static NSSet *attributeValueClasses(void)
 
 @end
 
+// Modified for pearOS: the call as CoreFoundation of macOS 26 has it, with one more (reserved) argument than the
+// header's; without it the format string lands in the wrong place and nothing is made
+extern CFStringRef PearFormatReturningMetadata(CFAllocatorRef, CFStringRef (*)(void *, const void *), void *, CFDictionaryRef,
+                                               CFDictionaryRef, CFDictionaryRef, CFStringRef, CFArrayRef *, va_list)
+    __asm__("__CFStringCreateWithFormatAndArgumentsReturningMetadata");
+
 @implementation NSAttributedString (NSAttributedStringFormatting)
 
 - (instancetype)initWithFormat:(NSAttributedString *)format options:(NSAttributedStringFormattingOptions)options locale:(NSLocale *)locale, ...
@@ -776,7 +782,7 @@ static NSSet *attributeValueClasses(void)
     }
 
     CFArrayRef metadata = NULL;
-    NSString *string = (NSString *)_CFStringCreateWithFormatAndArgumentsReturningMetadata(kCFAllocatorDefault, &_NSAttributedFormatCopyDescription, NULL, (CFDictionaryRef)(CFLocaleRef)locale, NULL, (CFStringRef)[format string], &metadata, arguments);
+    NSString *string = (NSString *)PearFormatReturningMetadata(kCFAllocatorDefault, &_NSAttributedFormatCopyDescription, NULL, (CFDictionaryRef)(CFLocaleRef)locale, NULL, NULL, (CFStringRef)[format string], &metadata, arguments);
     NSMutableAttributedString *result = [[NSMutableAttributedString alloc] initWithString:string];
     [string release];
     [(id)metadata autorelease];

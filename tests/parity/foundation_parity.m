@@ -347,6 +347,16 @@ static void files(void) {
     I("remove", [fm removeItemAtPath:d error:NULL]);
 }
 
+static void formatted(void) {
+    NSMutableAttributedString *format = [[NSMutableAttributedString alloc] initWithString:@"Open %@ (%ld) now"];
+    [format addAttribute:@"k" value:@"v" range:NSMakeRange(0, 7)];
+    NSAttributedString *r = [[NSAttributedString alloc] initWithFormat:format options:0 locale:nil, @"file", (long)3];
+    S("format.string", r.string);
+    NSRange range;
+    S("format.attribute", [r attribute:@"k" atIndex:0 effectiveRange:&range]);
+    I("format.range", range.length);
+}
+
 static void urls(void) {
     NSURLComponents *c = [NSURLComponents componentsWithString:@"https://u:p@host.example:81/a%20b?q=1&r=%26#f"];
     S("scheme", c.scheme); S("host", c.host); S("port", c.port); S("path", c.path); S("query", c.query);
@@ -511,7 +521,7 @@ int main(int argc, char **argv) {
         {"strings", strings}, {"paths", paths}, {"numbers", numbers}, {"collections", collections}, {"errors", errors},
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
         {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files},
-        {"urls", urls}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
+        {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
         {"categories", categories},
     };
     for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {

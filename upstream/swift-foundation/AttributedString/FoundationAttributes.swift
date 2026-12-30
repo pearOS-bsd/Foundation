@@ -57,6 +57,8 @@ extension AttributeScopes {
         @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
         public let localizedStringArgumentAttributes: LocalizedStringArgumentAttributes
         
+        public let morphology: MorphologyAttribute
+        public let inflect: InflectionRuleAttribute
 #endif // FOUNDATION_FRAMEWORK
     }
 }
@@ -133,9 +135,21 @@ extension AttributeScopes.FoundationAttributes {
         public static let markdownName = "agreeWithArgument"
     }
     
-    // pearOS: MorphologyAttribute left out (its value type is not open source)
+    @frozen
+    @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+    public enum MorphologyAttribute : CodableAttributedStringKey, MarkdownDecodableAttributedStringKey {
+        public typealias Value = Morphology
+        public static let name = NSAttributedString.Key.morphology.rawValue
+        public static let markdownName = "morphology"
+    }
     
-    // pearOS: InflectionRuleAttribute left out (its value type is not open source)
+    @frozen
+    @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+    public enum InflectionRuleAttribute : CodableAttributedStringKey, MarkdownDecodableAttributedStringKey {
+        public typealias Value = InflectionRule
+        public static let name = NSAttributedString.Key.inflectionRule.rawValue
+        public static let markdownName = "inflect"
+    }
     
     // pearOS: AssumedFallbackInflectionAttribute left out (its value type is not open source)
     
@@ -684,6 +698,20 @@ extension AttributeScopes.FoundationAttributes.AgreementConceptAttribute : Senda
 @available(watchOS, unavailable, introduced: 10.0)
 @available(*, unavailable)
 extension AttributeScopes.FoundationAttributes.AgreementArgumentAttribute : Sendable {}
+
+@available(macOS, unavailable, introduced: 12.0)
+@available(iOS, unavailable, introduced: 15.0)
+@available(tvOS, unavailable, introduced: 15.0)
+@available(watchOS, unavailable, introduced: 8.0)
+@available(*, unavailable)
+extension AttributeScopes.FoundationAttributes.MorphologyAttribute : Sendable {}
+
+@available(macOS, unavailable, introduced: 12.0)
+@available(iOS, unavailable, introduced: 15.0)
+@available(tvOS, unavailable, introduced: 15.0)
+@available(watchOS, unavailable, introduced: 8.0)
+@available(*, unavailable)
+extension AttributeScopes.FoundationAttributes.InflectionRuleAttribute : Sendable {}
 
 @available(macOS, unavailable, introduced: 15.0)
 @available(iOS, unavailable, introduced: 18.0)
