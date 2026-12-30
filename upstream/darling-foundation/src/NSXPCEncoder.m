@@ -276,6 +276,37 @@ static Class _XPCObjectClass = nil;
     [self _encodeObject: object];
 }
 
+// pearOS: the signature as macOS sends it, the compiler's form: each type without class names and block
+// signatures, followed by its offset, the return type by the size of the whole frame ("v24@0:8@?16").
+static void plainType(NSMutableString *out, const char *type) {
+    int depth = 0;
+    BOOL quoted = NO;
+    for (const char *p = type; *p; p++) {
+        if (*p == '"') quoted = !quoted;
+        else if (quoted) continue;
+        else if (*p == '<') depth++;
+        else if (*p == '>') depth--;
+        else if (!depth) [out appendFormat: @"%c", *p];
+    }
+}
+
+static NSString *wireSignature(NSMethodSignature *signature) {
+    NSUInteger count = [signature numberOfArguments], frame = 0;
+    NSMutableString *arguments = [NSMutableString string];
+    for (NSUInteger i = 0; i < count; i++) {
+        const char *type = [signature getArgumentTypeAtIndex: i];
+        NSUInteger size = 0;
+        NSGetSizeAndAlignment(type, &size, NULL);
+        plainType(arguments, type);
+        [arguments appendFormat: @"%lu", (unsigned long) frame];
+        frame += (size + sizeof(int) - 1) / sizeof(int) * sizeof(int);
+    }
+    NSMutableString *result = [NSMutableString string];
+    plainType(result, [signature methodReturnType]);
+    [result appendFormat: @"%lu%@", (unsigned long) frame, arguments];
+    return result;
+}
+
 - (void) _encodeInvocation: (NSInvocation *) invocation
                    isReply: (BOOL) isReply
                       into: (xpc_object_t) destinationDictionary
@@ -309,7 +340,7 @@ static Class _XPCObjectClass = nil;
     NSMethodSignature *signature = [invocation methodSignature];
     _NSXPCSerializationAddString(
         &_serializer,
-        (CFStringRef) [signature _typeString],
+        (CFStringRef) wireSignature(signature),
         YES
     );
 

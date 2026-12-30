@@ -17,6 +17,8 @@ NSData.m, NSValue.m (-description), NSPathStore.m, NSPathUtilities.m (-stringByA
 NSStringPredicateOperator.m, NSSubstringPredicateOperator.m (predicate text), NSJSONSerialization.m (writer:
 sorted keys, pretty layout, slash escape), NSDateFormatter.m (a style replaces the format), NSString.m (lossy ASCII).
 
+Also changed (the wire form macOS 26's services accept: bplist17, plain method signatures; the target user of a connection): `NSXPCSerialization.c`, `NSXPCEncoder.m`, `NSXPCConnection.m`.
+
 Also changed (argument types of NSInvocation read through public accessors): `NSXPCSerializationObjC.m`, `NSKeyedPortCoder.m`, `NSUnkeyedPortCoder.m`.
 
 ## upstream/swift-foundation-overlay

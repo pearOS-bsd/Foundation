@@ -271,3 +271,16 @@ static id defaultRedColor;
     return [self localizedStringForKey:key value:value table:table];
 }
 @end
+
+// a file read that refuses more than `maxLength` bytes (LaunchServices' database seed)
+@implementation NSData (PearMaxLength)
++ (instancetype)dataWithContentsOfURL:(NSURL *)url options:(NSDataReadingOptions)options maxLength:(NSUInteger)maxLength
+                                error:(NSError **)error {
+    NSNumber *size = nil;
+    if (url.isFileURL && [url getResourceValue:&size forKey:NSURLFileSizeKey error:NULL] && size.unsignedIntegerValue > maxLength) {
+        if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadTooLargeError userInfo:@{ NSURLErrorKey : url }];
+        return nil;
+    }
+    return [self dataWithContentsOfURL:url options:options error:error];
+}
+@end

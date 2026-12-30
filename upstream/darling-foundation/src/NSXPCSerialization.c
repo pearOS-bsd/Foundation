@@ -95,7 +95,8 @@ static void ensureSpace(
     serializer->bufferIsMalloced = true;
 }
 
-static const char header[] = "bplist16";
+// pearOS: what macOS 26 writes; its services (lsd) drop a connection that opens with bplist16
+static const char header[] = "bplist17";
 #define HEADER_LENGTH 8
 
 #define MARKER(b) ((b) & 0xf0)
@@ -587,12 +588,33 @@ CFNumberRef _NSXPCSerializationNumberForObject(
     return CFAutorelease(number);
 }
 
+// pearOS: bplist17 writes a string it has written before as 0x8N and the N-byte offset of the first one (observed:
+// the keys "$class" in lsd's replies).  Where the value of such an object is read, the first one is.
+static struct NSXPCObject referenced(
+    struct NSXPCDeserializer *deserializer,
+    const struct NSXPCObject *object
+) {
+    struct NSXPCObject result = *object;
+    unsigned char b;
+    if (!validateAndRead(deserializer, object->offset, 1, &b) || MARKER(b) != 0x80 || LENGTH(b) > sizeof(uint64_t)) {
+        return result;
+    }
+    uint64_t offset = 0;
+    // only backwards, so that a chain ends
+    if (validateAndRead(deserializer, object->offset + 1, LENGTH(b), &offset) && offset < (uint64_t) object->offset) {
+        result.offset = offset;
+    }
+    return result;
+}
+
 static CFIndex decodeLength(
     struct NSXPCDeserializer *deserializer,
     const struct NSXPCObject *object,
     unsigned char *marker,
     CFIndex *dataOffset
 ) {
+    struct NSXPCObject first = referenced(deserializer, object);
+    object = &first;
     unsigned char b;
     if (!validateAndRead(deserializer, object->offset, 1, &b)) {
         return -1;
@@ -790,6 +812,10 @@ CFIndex _NSXPCSerializationEndOffsetForObject(
         }
     }
 
+    if (MARKER(b) == 0x80) {
+        return object->offset + LENGTH(b);
+    }
+
     unsigned char marker;
     CFIndex dataOffset;
     CFIndex length = decodeLength(deserializer, object, &marker, &dataOffset);
@@ -956,5 +982,6 @@ Boolean _NSXPCSerializationCreateObjectInDictionaryForGenericKey(
 }
 
 Boolean _NSXPCSerializationTypeOfObject(struct NSXPCDeserializer* deserializer, struct NSXPCObject* object, unsigned char* outType) {
-    return validateAndRead(deserializer, object->offset, 1, outType);
+    struct NSXPCObject first = referenced(deserializer, object);
+    return validateAndRead(deserializer, first.offset, 1, outType);
 };

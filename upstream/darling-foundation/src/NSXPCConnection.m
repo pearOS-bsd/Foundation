@@ -183,6 +183,8 @@ os_log_t nsxpc_get_log(void) {
 
 @end
 
+extern void xpc_connection_set_target_uid(xpc_connection_t, uid_t);
+
 @implementation NSXPCConnection
 
 @synthesize serviceName = _serviceName;
@@ -1339,7 +1341,7 @@ static xpc_object_t __NSXPCCONNECTION_IS_CREATING_REPLY__(xpc_object_t original)
 }
 
 - (void)_setTargetUserIdentifier:(uid_t)client {
-     NSLog(@"Stub called: _setTargetUserIdentifier: in %@", [self class]);
+    if (_xpcConnection) xpc_connection_set_target_uid(_xpcConnection, client);
 }
 
 @end
@@ -1357,7 +1359,8 @@ static const void *peerBplistVersionKey = &peerBplistVersionKey;
 
 - (unsigned char) _peerBplistVersion {
     NSNumber *version = objc_getAssociatedObject(self, peerBplistVersionKey);
-    return version != nil ? (unsigned char) [version unsignedCharValue] : '6';
+    // pearOS: macOS 26 clients write bplist17 from their first message (observed: uttype to lsd)
+    return version != nil ? (unsigned char) [version unsignedCharValue] : '7';
 }
 
 - (void) _setPeerBplistVersion: (unsigned char) version {
