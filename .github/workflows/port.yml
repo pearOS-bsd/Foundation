@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 jobs:
   parity:
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel   # the Swift half needs the Swift 6.3 SDK
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
