@@ -402,6 +402,13 @@ static inline NSConcretePointerArray *sharedInitialization(NSConcretePointerArra
     return count;
 }
 
+// Added for pearOS: -compact looks only after something made a hole; a weak pointer that became nil did not say so,
+// and AppKit says it for it
+- (void)_markNeedsCompaction
+{
+    needsCompaction = YES;
+}
+
 - (void)compact
 {
     if (!needsCompaction)

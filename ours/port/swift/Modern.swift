@@ -222,3 +222,10 @@ extension Locale.Language.Components {
         self.init(parsing: identifier)
     }
 }
+
+extension Locale {
+    /// The user's languages as locales.
+    public static var preferredLocales: [Locale] {
+        Locale.preferredLanguages.map { Locale(identifier: $0) }
+    }
+}

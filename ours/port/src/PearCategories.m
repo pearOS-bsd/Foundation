@@ -382,3 +382,11 @@ extern void objc_destroyWeak(id *location);
     return found;
 }
 @end
+
+// the languages the computer is set to, in order of preference (CoreText asks when it names fonts)
+@implementation NSLocale (PearSystemLanguages)
++ (NSArray *)systemLanguages {
+    NSArray *languages = [[NSUserDefaults standardUserDefaults] persistentDomainForName:NSGlobalDomain][@"AppleLanguages"];
+    return languages.count ? languages : @[@"en"];
+}
+@end
