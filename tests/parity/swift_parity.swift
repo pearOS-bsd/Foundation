@@ -158,10 +158,63 @@ func modern() {
     S("modern.localizedPlain", String(localized: "50% done"))
 }
 
+func runs(_ s: AttributedString) -> String {
+    s.runs.map { run in
+        var parts = [String(s[run.range].characters)]
+        if let link = run.link { parts.append("link=\(link)") }
+        if let language = run.languageIdentifier { parts.append("lang=\(language)") }
+        if let intent = run.inlinePresentationIntent { parts.append("intent=\(intent.rawValue)") }
+        return parts.joined(separator: " ")
+    }.joined(separator: " | ")
+}
+
+func attributed() {
+    var s = AttributedString("Hello, wörld 👋 again")
+    S("as.count", "\(s.characters.count) \(s.unicodeScalars.count)")
+    let hello = s.range(of: "Hello")!
+    s[hello].link = URL(string: "https://pearos.xyz")
+    s[hello].inlinePresentationIntent = .stronglyEmphasized
+    s[s.range(of: "wörld")!].languageIdentifier = "de"
+    S("as.runs", runs(s))
+    s.append(AttributedString("!"))
+    s.insert(AttributedString(">> "), at: s.startIndex)
+    S("as.edited", runs(s))
+    s.removeSubrange(s.range(of: ">> ")!)
+    S("as.sub", runs(AttributedString(s[s.range(of: "lo, wö")!])))
+    S("as.byLink", s.runs[\.link].map { "\($0.0?.host() ?? "-"):\(String(s[$0.1].characters))" }.joined(separator: " | "))
+    var container = AttributeContainer()
+    container.languageIdentifier = "ro"
+    s.mergeAttributes(container, mergePolicy: .keepCurrent)
+    S("as.merged", runs(s))
+    let ns = NSAttributedString(s)
+    var names: [String] = []
+    ns.enumerateAttributes(in: NSRange(location: 0, length: ns.length)) { attributes, range, _ in
+        names.append("\(range.location),\(range.length):\(attributes.keys.map { $0.rawValue }.sorted().joined(separator: "+"))")
+    }
+    S("as.toNS", names.joined(separator: " "))
+    let back = AttributedString(ns)
+    S("as.fromNS", runs(back))
+    S("as.equal", back == s)
+    let json = try! JSONEncoder().encode(s)
+    let decoded = try! JSONDecoder().decode(AttributedString.self, from: json)
+    S("as.coded", runs(decoded))
+    S("as.scope", AttributeScopes.FoundationAttributes.LinkAttribute.name)
+}
+
+func resources() {
+    let name = "x"
+    let r = LocalizedStringResource("Open \(name)", table: "T", locale: Locale(identifier: "en_US"))
+    S("res.key", "\(r.key) \(r.table ?? "-")")
+    S("res.string", String(localized: r))
+    S("res.literal", String(localized: "Plain" as LocalizedStringResource))
+    if #available(macOS 26, *) { S("res.locales", Locale.preferredLocales.map { $0.identifier }.joined(separator: " ")) }
+}
+
 let sections: [String: () -> Void] = ["strings": strings, "bridging": bridging, "values": values, "coding": coding,
-                                      "system": system, "modern": modern]
+                                      "system": system, "modern": modern,
+                                      "attributed": attributed, "resources": resources]
 if CommandLine.arguments.count < 2 {
-    print(["strings", "bridging", "values", "coding", "system", "modern"].joined(separator: " "))
+    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources"].joined(separator: " "))
 } else {
     // where Foundation came from, on stderr as foundation_parity does
     let image = String(cString: class_getImageName(Bundle.self)!)

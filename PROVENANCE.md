@@ -38,7 +38,8 @@ declarations in `Components.swift`, changed as its header says.
 From the same swift-foundation tag, for AttributedString: the folder `AttributedString/` (of
 `Sources/FoundationEssentials`), `CodableWithConfiguration.swift`, `LockedState.swift` and `String/StringBlocks.swift`.
 Changes, marked "pearOS": the blocks under `FOUNDATION_FRAMEWORK` are compiled in `AttributeScope.swift`,
-`AttributedStringAttribute.swift`, `AttributedStringAttributeStorage.swift`, `Conversion.swift` and
+`AttributedStringAttribute.swift`, `AttributedStringAttributeStorage.swift`, `AttributedStringCodable.swift`,
+`Conversion.swift` and
 `FoundationAttributes.swift`; the private modules they import are replaced (`os`, `CollectionsInternal`,
 `Foundation_Private`, `ReflectionInternal`: see `ours/port/swift/Scopes.swift`); left out, because their value types
 are not open source: the Morphology, InflectionRule, AssumedFallbackInflection, InflectionAlternative,

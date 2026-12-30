@@ -229,3 +229,16 @@ extension Locale {
         Locale.preferredLanguages.map { Locale(identifier: $0) }
     }
 }
+
+extension URL {
+    private func part(_ percentEncoded: Bool, _ plain: KeyPath<URLComponents, String?>,
+                      _ encoded: KeyPath<URLComponents, String?>) -> String? {
+        URLComponents(url: self, resolvingAgainstBaseURL: true)?[keyPath: percentEncoded ? encoded : plain]
+    }
+
+    public func host(percentEncoded: Bool = true) -> String? { part(percentEncoded, \.host, \.percentEncodedHost) }
+    public func user(percentEncoded: Bool = true) -> String? { part(percentEncoded, \.user, \.percentEncodedUser) }
+    public func password(percentEncoded: Bool = true) -> String? { part(percentEncoded, \.password, \.percentEncodedPassword) }
+    public func query(percentEncoded: Bool = true) -> String? { part(percentEncoded, \.query, \.percentEncodedQuery) }
+    public func fragment(percentEncoded: Bool = true) -> String? { part(percentEncoded, \.fragment, \.percentEncodedFragment) }
+}

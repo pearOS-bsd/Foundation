@@ -390,3 +390,11 @@ extern void objc_destroyWeak(id *location);
     return languages.count ? languages : @[@"en"];
 }
 @end
+
+@implementation NSArray (PearPathExtensions)
+- (NSArray *)stringsByAppendingPathComponent:(NSString *)component {
+    NSMutableArray *result = [NSMutableArray arrayWithCapacity:self.count];
+    for (NSString *path in self) [result addObject:[path stringByAppendingPathComponent:component]];
+    return result;
+}
+@end

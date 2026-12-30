@@ -10,8 +10,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#if FOUNDATION_FRAMEWORK
-@_spi(Unstable) internal import CollectionsInternal
+#if true // pearOS: was FOUNDATION_FRAMEWORK
+internal import _RopeModule // pearOS
 #elseif canImport(_RopeModule)
 internal import _RopeModule
 #elseif canImport(_FoundationCollections)
@@ -76,7 +76,7 @@ extension MarkdownDecodableAttributedStringKey where Self : DecodableAttributedS
     }
 }
 
-#if FOUNDATION_FRAMEWORK
+#if true // pearOS: was FOUNDATION_FRAMEWORK
 @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
 extension EncodableAttributedStringKey where Value : NSSecureCoding & NSObject {
     public static func encode(_ value: Value, to encoder: Encoder) throws {
@@ -116,7 +116,7 @@ public struct AttributeScopeCodableConfiguration : Sendable {
     internal init<S: AttributeScope>(
         _ scope: S.Type
     ) {
-#if FOUNDATION_FRAMEWORK
+#if true // pearOS: was FOUNDATION_FRAMEWORK
         self.attributesTable = S.attributeKeyTypes()
 #else
         self.attributesTable = [:]
@@ -130,7 +130,7 @@ extension AttributeScope {
     public static var decodingConfiguration: AttributeScopeCodableConfiguration { AttributeScopeCodableConfiguration(Self.self) }
 }
 
-#if FOUNDATION_FRAMEWORK
+#if true // pearOS: was FOUNDATION_FRAMEWORK
 // TODO: Support AttributedString codable conformance in FoundationPreview
 @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
 extension AttributedString : Codable {
