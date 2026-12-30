@@ -1,0 +1,56 @@
+/* PearCompat.m -- small SPI that upstream expects from darling-corefoundation and ours does not have.
+ * Copyright (c) pearOS contributors.  BSD-2-Clause. */
+#import <Foundation/Foundation.h>
+#include <CoreFoundation/CoreFoundation.h>
+#include <xpc/xpc.h>
+#import <objc/runtime.h>
+
+// the NSRunLoop of a run loop.  Our CoreFoundation makes it itself (_CFRunLoopGet2); this is the store for the case
+// that it has none yet.  The run loop objects of CoreFoundation live as long as their threads, so the entry stays.
+CFTypeRef _CFRunLoopSet2(CFRunLoopRef rl, CFTypeRef (*provider)(CFRunLoopRef)) {
+    static CFMutableDictionaryRef loops;
+    static NSObject *lock;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        lock = [NSObject new];
+        loops = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    });
+    @synchronized(lock) {
+        CFTypeRef object = CFDictionaryGetValue(loops, rl);
+        if (!object) {
+            object = provider(rl);
+            if (object) {
+                CFDictionarySetValue(loops, rl, object);
+                CFRelease(object);
+            }
+        }
+        return object;
+    }
+}
+
+// code signing requirements of XPC peers cannot be checked here: a requirement is never met
+bool _xpc_connection_peer_meets_requirement(xpc_connection_t connection, const char *requirement) {
+    return false;
+}
+
+// private calls of CFCharacterSet.c that CoreFoundation keeps hidden.  The first byte of the info word holds the
+// "mutable" bit; compacting and unpacking a set only changes how it is stored.
+Boolean __CFCharacterSetIsMutable(CFCharacterSetRef set) {
+    return (((const uint8_t *)set)[8] & 0x01) != 0;
+}
+void CFCharacterSetCompact(CFMutableCharacterSetRef set) {}
+void CFCharacterSetFast(CFMutableCharacterSetRef set) {}
+
+// Foundation's class versions (NSCoder's); macOS adds them to NSObject from Foundation
+@interface NSObject (PearVersion)
++ (NSInteger)version;
++ (void)setVersion:(NSInteger)version;
+@end
+@implementation NSObject (PearVersion)
++ (NSInteger)version {
+    return class_getVersion(self);
+}
++ (void)setVersion:(NSInteger)version {
+    class_setVersion(self, (int)version);
+}
+@end

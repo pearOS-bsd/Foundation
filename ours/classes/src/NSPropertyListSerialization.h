@@ -5,6 +5,8 @@
 #import <Foundation/Foundation.h>
 #include "pear_class_rename.h"
 
+// the port build takes the declaration from the framework headers
+#ifndef PEAR_FRAMEWORK_DECLARATIONS
 NS_ASSUME_NONNULL_BEGIN
 @interface NSPropertyListSerialization : NSObject
 + (BOOL)propertyList:(id)plist isValidForFormat:(NSPropertyListFormat)format;
@@ -17,3 +19,4 @@ NS_ASSUME_NONNULL_BEGIN
  * (not understood), so they stay Apple's. */
 @end
 NS_ASSUME_NONNULL_END
+#endif

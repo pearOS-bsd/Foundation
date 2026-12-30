@@ -1,0 +1,476 @@
+// SPDX-License-Identifier: BSD-2-Clause
+// The same program run with Apple's Foundation and with ours (DYLD_FRAMEWORK_PATH) prints one line per check;
+// run.py compares them.  Sections follow the usage ranking of tools/measure.  One section per process, so that a
+// crash loses only its own section.
+#import <Foundation/Foundation.h>
+#include <CoreFoundation/CoreFoundation.h>
+#include <dlfcn.h>
+
+static const char *section;
+
+static void line(NSString *name, id value) {
+    NSString *s = value ? [value description] : @"(nil)";
+    s = [s stringByReplacingOccurrencesOfString:@"\n" withString:@"\\n"];
+    printf("%s.%s: %s\n", section, name.UTF8String, s.UTF8String);
+    fflush(stdout);
+}
+#define S(label, ...) @try { line(@label, (__VA_ARGS__)); } @catch (NSException *e) { line(@label, [@"raises " stringByAppendingString:e.name]); }
+#define I(name, ...) S(name, ([NSString stringWithFormat:@"%lld", (long long)(__VA_ARGS__)]))
+#define D(name, ...) S(name, ([NSString stringWithFormat:@"%.12g", (double)(__VA_ARGS__)]))
+
+static NSDate *fixedDate(void) { return [NSDate dateWithTimeIntervalSince1970:1700000000.25]; }
+static NSLocale *posix(void) { return [[[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"] autorelease]; }
+static NSTimeZone *utc(void) { return [NSTimeZone timeZoneForSecondsFromGMT:0]; }
+static NSString *join(NSArray *a) { return [a componentsJoinedByString:@"|"]; }
+
+static void strings(void) {
+    NSString *s = @"Hello, Wörld /tmp/a.b.txt";
+    I("length", s.length);
+    S("upper", s.uppercaseString);
+    S("lower", s.lowercaseString);
+    S("capitalized", [@"hELLO wORLD-again" capitalizedString]);
+    S("substring", [s substringWithRange:NSMakeRange(7, 5)]);
+    S("from", [s substringFromIndex:20]);
+    S("split", join([s componentsSeparatedByString:@" "]));
+    S("splitSet", join([@"a,b;c" componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@",;"]]));
+    I("range", [s rangeOfString:@"w" options:NSCaseInsensitiveSearch].location);
+    I("rangeBack", [s rangeOfString:@"." options:NSBackwardsSearch].location);
+    I("missing", [s rangeOfString:@"zz"].location);
+    S("replace", [s stringByReplacingOccurrencesOfString:@"l" withString:@"L"]);
+    S("replaceRange", [s stringByReplacingCharactersInRange:NSMakeRange(0, 5) withString:@"Howdy"]);
+    S("trim", [@"  \t pad  " stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]);
+    S("pad", [@"ab" stringByPaddingToLength:5 withString:@"." startingAtIndex:0]);
+    I("compare", [@"a2" compare:@"a10"]);
+    I("numeric", [@"a2" compare:@"a10" options:NSNumericSearch]);
+    I("caseCompare", [@"ABC" caseInsensitiveCompare:@"abc"]);
+    I("localizedStandard", [@"file2" localizedStandardCompare:@"file10"]);
+    I("prefix", [s hasPrefix:@"Hello"]);
+    I("suffix", [s hasSuffix:@"txt"]);
+    I("contains", [s containsString:@"örl"]);
+    I("integer", [@"  -42abc" integerValue]);
+    D("double", [@"3.5e2x" doubleValue]);
+    I("bool", [@"Yes" boolValue]);
+    I("equal", [s isEqualToString:s.copy]);
+    S("utf8", [s dataUsingEncoding:NSUTF8StringEncoding]);
+    I("ascii", [s canBeConvertedToEncoding:NSASCIIStringEncoding]);
+    S("lossy", [s dataUsingEncoding:NSASCIIStringEncoding allowLossyConversion:YES]);
+    S("fromData", [[[NSString alloc] initWithData:[s dataUsingEncoding:NSUTF16StringEncoding] encoding:NSUTF16StringEncoding] autorelease]);
+    S("format", ([NSString stringWithFormat:@"%@ %d %.3f %5s|%-5d|%lu %%", @"x", -3, 1.5, "ab", 7, 9ul]));
+    S("positional", ([NSString stringWithFormat:@"%2$@-%1$@", @"a", @"b"]));
+    S("mutable", ({ NSMutableString *m = [NSMutableString stringWithString:@"abc"];
+        [m appendString:@"def"]; [m insertString:@">" atIndex:0]; [m deleteCharactersInRange:NSMakeRange(2, 2)];
+        [m appendFormat:@"%d", 5]; [m replaceOccurrencesOfString:@"d" withString:@"DD" options:0 range:NSMakeRange(0, m.length)]; m; }));
+    S("folding", [@"Éàç" stringByFoldingWithOptions:NSDiacriticInsensitiveSearch locale:nil]);
+    S("percent", [@"a b&c=ü" stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]]);
+    S("unpercent", [@"a%20b%C3%BC" stringByRemovingPercentEncoding]);
+    S("enumerate", ({ NSMutableArray *a = [NSMutableArray array];
+        [@"one two\nthree" enumerateSubstringsInRange:NSMakeRange(0, 13) options:NSStringEnumerationByWords
+            usingBlock:^(NSString *w, NSRange r, NSRange er, BOOL *stop) { [a addObject:w]; }]; join(a); }));
+    S("lines", ({ NSMutableArray *a = [NSMutableArray array];
+        [@"l1\r\nl2\nl3" enumerateLinesUsingBlock:^(NSString *l, BOOL *stop) { [a addObject:l]; }]; join(a); }));
+}
+
+static void paths(void) {
+    NSString *p = @"/usr//local/lib/foo.tar.gz";
+    S("last", p.lastPathComponent);
+    S("ext", p.pathExtension);
+    S("noExt", p.stringByDeletingPathExtension);
+    S("parent", p.stringByDeletingLastPathComponent);
+    S("append", [@"/a/b/" stringByAppendingPathComponent:@"c/d/"]);
+    S("appendExt", [@"/a/b/" stringByAppendingPathExtension:@"z"]);
+    S("components", join(p.pathComponents));
+    S("fromComponents", [NSString pathWithComponents:@[ @"/", @"a", @"b" ]]);
+    I("absolute", p.isAbsolutePath);
+    S("standardize", [@"/usr/./local/../lib" stringByStandardizingPath]);
+    S("tilde", [[NSHomeDirectory() stringByAppendingPathComponent:@"x"] stringByAbbreviatingWithTildeInPath]);
+    S("expand", [[@"~/y" stringByExpandingTildeInPath] substringFromIndex:NSHomeDirectory().length]);
+}
+
+static void numbers(void) {
+    S("int", @42);
+    S("neg", [NSNumber numberWithLongLong:-9000000000LL]);
+    S("double", @3.25);
+    S("float", @0.1f);
+    S("bool", @YES);
+    S("objcType", ([NSString stringWithFormat:@"%s %s %s %s", (@1).objCType, (@1.5).objCType, @YES.objCType, [@'a' objCType]]));
+    I("compare", [@2 compare:@2.5]);
+    I("equal", [@1 isEqual:@1.0]);
+    I("hash", (@1234).hash);
+    S("string", [@1e21 stringValue]);
+    S("decimal", [NSDecimalNumber decimalNumberWithString:@"123.450"]);
+    S("decimalAdd", [[NSDecimalNumber decimalNumberWithString:@"0.1"] decimalNumberByAdding:[NSDecimalNumber decimalNumberWithString:@"0.2"]]);
+    S("decimalDiv", [[NSDecimalNumber one] decimalNumberByDividingBy:[NSDecimalNumber decimalNumberWithString:@"3"]]);
+    S("value", [NSValue valueWithRange:NSMakeRange(3, 4)]);
+    I("pointValue", [[NSValue valueWithPoint:NSMakePoint(5, 6)] pointValue].y);
+}
+
+static void collections(void) {
+    NSArray *a = @[ @"b", @"a", @"c", @"a" ];
+    S("join", join(a));
+    S("sorted", join([a sortedArrayUsingSelector:@selector(compare:)]));
+    S("comparator", join([a sortedArrayUsingComparator:^NSComparisonResult(id x, id y) { return [y compare:x]; }]));
+    S("sortDesc", join([a sortedArrayUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"self" ascending:NO] ]]));
+    S("filtered", join([a filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"self > 'a'"]]));
+    S("subarray", join([a subarrayWithRange:NSMakeRange(1, 2)]));
+    I("indexOf", [a indexOfObject:@"c"]);
+    S("plus", join([a arrayByAddingObjectsFromArray:@[ @"z" ]]));
+    S("kvc", join([a valueForKey:@"uppercaseString"]));
+    S("description", a);
+    S("first", a.firstObject);
+    I("firstCommon", [[a firstObjectCommonWithArray:@[ @"c", @"a" ]] isEqual:@"a"]);
+    S("set", join([[[NSSet setWithArray:a] allObjects] sortedArrayUsingSelector:@selector(compare:)]));
+    S("orderedSet", join([[NSOrderedSet orderedSetWithArray:a] array]));
+    NSCountedSet *c = [NSCountedSet setWithArray:a];
+    I("counted", [c countForObject:@"a"]);
+    NSDictionary *d = @{ @"k2" : @2, @"k1" : @1 };
+    S("dict", d);
+    S("keys", join([d.allKeys sortedArrayUsingSelector:@selector(compare:)]));
+    S("keysByValue", join([d keysSortedByValueUsingSelector:@selector(compare:)]));
+    S("valuesFor", join([d objectsForKeys:@[ @"k1", @"no" ] notFoundMarker:@"-"]));
+    S("outOfRange", a[10]);
+    S("nilInsert", ({ NSMutableArray *m = [NSMutableArray array]; id n = nil; [m addObject:n]; @"no"; }));
+    NSMutableIndexSet *is = [NSMutableIndexSet indexSet];
+    [is addIndexesInRange:NSMakeRange(3, 4)]; [is addIndex:10]; [is removeIndex:4];
+    I("indexCount", is.count);
+    I("indexAfter", [is indexGreaterThanIndex:6]);
+    S("indexPath", ({ NSIndexPath *ip = [[NSIndexPath indexPathWithIndex:1] indexPathByAddingIndex:2];
+        [NSString stringWithFormat:@"%lu %lu", (unsigned long)ip.length, (unsigned long)[ip indexAtPosition:1]]; }));
+    NSPointerArray *pa = [NSPointerArray strongObjectsPointerArray];
+    [pa addPointer:@"x"]; [pa addPointer:NULL];
+    I("pointerArray", pa.count);
+    NSHashTable *h = [NSHashTable weakObjectsHashTable];
+    [h addObject:a]; I("hashTable", h.count);
+    NSMapTable *mt = [NSMapTable strongToStrongObjectsMapTable];
+    [mt setObject:@"v" forKey:@"k"]; S("mapTable", [mt objectForKey:@"k"]);
+    S("enumerator", join([[a reverseObjectEnumerator] allObjects]));
+}
+
+static void errors(void) {
+    NSError *e = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadNoSuchFileError userInfo:@{ NSFilePathErrorKey : @"/no/such" }];
+    S("domain", e.domain);
+    I("code", e.code);
+    S("localized", e.localizedDescription);
+    S("reason", e.localizedFailureReason);
+    NSError *p = [NSError errorWithDomain:NSPOSIXErrorDomain code:2 userInfo:nil];
+    S("posix", p.localizedDescription);
+    S("custom", [[NSError errorWithDomain:@"x" code:7 userInfo:nil] localizedDescription]);
+    S("description", [[NSError errorWithDomain:@"x" code:7 userInfo:nil] description]);
+    @try { [NSException raise:@"PearTest" format:@"n=%d", 3]; }
+    @catch (NSException *x) { S("exception", ([NSString stringWithFormat:@"%@ %@", x.name, x.reason])); }
+    @finally { S("finally", @"yes"); }
+}
+
+static void attributed(void) {
+    NSAttributedString *a = [[[NSAttributedString alloc] initWithString:@"hello" attributes:@{ @"A" : @1 }] autorelease];
+    I("length", a.length);
+    S("attr", [a attribute:@"A" atIndex:2 effectiveRange:NULL]);
+    NSMutableAttributedString *m = [[[NSMutableAttributedString alloc] initWithAttributedString:a] autorelease];
+    [m addAttribute:@"B" value:@2 range:NSMakeRange(1, 2)];
+    [m replaceCharactersInRange:NSMakeRange(0, 1) withString:@"J"];
+    [m appendAttributedString:a];
+    S("string", m.string);
+    NSRange r; [m attributesAtIndex:1 effectiveRange:&r];
+    S("effective", NSStringFromRange(r));
+    S("sub", [[m attributedSubstringFromRange:NSMakeRange(1, 3)] string]);
+    __block int runs = 0;
+    [m enumerateAttributesInRange:NSMakeRange(0, m.length) options:0 usingBlock:^(NSDictionary *d, NSRange rr, BOOL *stop) { runs++; }];
+    I("runs", runs);
+}
+
+@interface Observer : NSObject
+@property (retain) NSMutableString *log;
+@property (copy) NSString *name;
+@property (assign) NSInteger count;
+@end
+@implementation Observer
+- (void)got:(NSNotification *)n { [self.log appendFormat:@"%@(%@);", n.name, n.userInfo[@"v"]]; }
+- (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)ctx {
+    [self.log appendFormat:@"%@:%@>%@;", k, c[NSKeyValueChangeOldKey], c[NSKeyValueChangeNewKey]];
+}
+@end
+
+static void notifications(void) {
+    Observer *o = [[Observer new] autorelease];
+    o.log = [NSMutableString string];
+    NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+    [nc addObserver:o selector:@selector(got:) name:@"N1" object:nil];
+    id token = [nc addObserverForName:@"N2" object:nil queue:nil usingBlock:^(NSNotification *n) { [o.log appendString:@"block;"]; }];
+    [nc postNotificationName:@"N1" object:nil userInfo:@{ @"v" : @1 }];
+    [nc postNotificationName:@"N2" object:o];
+    [nc removeObserver:o];
+    [nc removeObserver:token];
+    [nc postNotificationName:@"N1" object:nil];
+    S("log", o.log);
+    Observer *q = [[Observer new] autorelease];
+    q.log = [NSMutableString string];
+    [[NSNotificationQueue defaultQueue] enqueueNotification:[NSNotification notificationWithName:@"Q" object:q] postingStyle:NSPostNow];
+    I("queued", q.log.length);
+}
+
+static void kvc(void) {
+    Observer *o = [[Observer new] autorelease];
+    o.log = [NSMutableString string];
+    Observer *t = [[Observer new] autorelease];
+    t.log = [NSMutableString string];
+    [t addObserver:o forKeyPath:@"name" options:NSKeyValueObservingOptionOld | NSKeyValueObservingOptionNew context:NULL];
+    t.name = @"a";
+    [t setValue:@"b" forKey:@"name"];
+    [t removeObserver:o forKeyPath:@"name"];
+    t.name = @"c";
+    S("kvo", o.log);
+    [t setValue:@5 forKey:@"count"];
+    I("scalar", t.count);
+    S("boxed", [t valueForKey:@"count"]);
+    S("keyPath", [@{ @"a" : @{ @"b" : @3 } } valueForKeyPath:@"a.b"]);
+    S("sum", [(@[ @1, @2, @3 ]) valueForKeyPath:@"@sum.self"]);
+    S("unknown", [t valueForKey:@"nothing"]);
+}
+
+static void dates(void) {
+    NSDate *d = fixedDate();
+    D("since1970", d.timeIntervalSince1970);
+    D("interval", [[d dateByAddingTimeInterval:10] timeIntervalSinceDate:d]);
+    S("description", d);
+    NSDateFormatter *f = [[NSDateFormatter new] autorelease];
+    f.locale = posix(); f.timeZone = utc(); f.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss.SSS EEE MMM z";
+    S("format", [f stringFromDate:d]);
+    D("parse", [[f dateFromString:@"2001-02-03T04:05:06.000 Sat Feb GMT"] timeIntervalSince1970]);
+    f.locale = [[[NSLocale alloc] initWithLocaleIdentifier:@"en_US"] autorelease];
+    f.dateStyle = NSDateFormatterLongStyle; f.timeStyle = NSDateFormatterShortStyle;
+    S("styles", [f stringFromDate:d]);
+    f.locale = [[[NSLocale alloc] initWithLocaleIdentifier:@"ro_RO"] autorelease];
+    S("ro", [f stringFromDate:d]);
+    NSISO8601DateFormatter *iso = [[NSISO8601DateFormatter new] autorelease];
+    S("iso", [iso stringFromDate:d]);
+    NSCalendar *c = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
+    c.timeZone = utc();
+    NSDateComponents *k = [c components:NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay | NSCalendarUnitHour fromDate:d];
+    S("components", ([NSString stringWithFormat:@"%ld-%ld-%ld %ld", (long)k.year, (long)k.month, (long)k.day, (long)k.hour]));
+    NSDateComponents *add = [[NSDateComponents new] autorelease]; add.month = 3; add.day = -1;
+    D("adding", [[c dateByAddingComponents:add toDate:d options:0] timeIntervalSince1970]);
+    D("startOfDay", [[c startOfDayForDate:d] timeIntervalSince1970]);
+    I("weekday", [c component:NSCalendarUnitWeekday fromDate:d]);
+    S("timeZone", [[NSTimeZone timeZoneWithName:@"Europe/Bucharest"] abbreviationForDate:d]);
+    I("offset", [[NSTimeZone timeZoneWithName:@"Europe/Bucharest"] secondsFromGMTForDate:d]);
+}
+
+static void formatters(void) {
+    NSNumberFormatter *n = [[NSNumberFormatter new] autorelease];
+    n.locale = [[[NSLocale alloc] initWithLocaleIdentifier:@"en_US"] autorelease];
+    n.numberStyle = NSNumberFormatterDecimalStyle;
+    S("decimal", [n stringFromNumber:@1234567.891]);
+    n.numberStyle = NSNumberFormatterCurrencyStyle;
+    S("currency", [n stringFromNumber:@-12.5]);
+    n.numberStyle = NSNumberFormatterPercentStyle;
+    S("percent", [n stringFromNumber:@0.25]);
+    n.numberStyle = NSNumberFormatterSpellOutStyle;
+    S("spell", [n stringFromNumber:@123]);
+    n.numberStyle = NSNumberFormatterNoStyle;
+    n.minimumIntegerDigits = 3; n.maximumFractionDigits = 1;
+    S("digits", [n stringFromNumber:@7.25]);
+    S("parse", [n numberFromString:@"12"]);
+    S("bytes", [NSByteCountFormatter stringFromByteCount:12345678 countStyle:NSByteCountFormatterCountStyleFile]);
+    S("bytesZero", [NSByteCountFormatter stringFromByteCount:0 countStyle:NSByteCountFormatterCountStyleMemory]);
+    NSDateComponentsFormatter *dc = [[NSDateComponentsFormatter new] autorelease];
+    dc.unitsStyle = NSDateComponentsFormatterUnitsStyleFull;
+    S("duration", [dc stringFromTimeInterval:3725]);
+    NSISO8601DateFormatter *iso = [[NSISO8601DateFormatter new] autorelease];
+    D("isoParse", [[iso dateFromString:@"2020-01-02T03:04:05Z"] timeIntervalSince1970]);
+    if (NSClassFromString(@"NSListFormatter")) S("list", [NSListFormatter localizedStringByJoiningStrings:@[ @"a", @"b", @"c" ]]);
+}
+
+static void predicates(void) {
+    NSDictionary *o = @{ @"name" : @"Alice", @"age" : @30, @"tags" : @[ @"x", @"y" ] };
+    for (NSString *f in @[ @"name == 'Alice'", @"age > 20 AND age < 40", @"name BEGINSWITH[c] 'al'", @"name CONTAINS 'lic'",
+                           @"name LIKE 'A*e'", @"name MATCHES 'A.+'", @"ANY tags == 'y'", @"age BETWEEN {1, 40}",
+                           @"name IN {'Bob', 'Alice'}", @"NOT (age == 30) OR name ENDSWITH 'e'" ]) {
+        @try {
+            NSPredicate *p = [NSPredicate predicateWithFormat:f];
+            line(f, [NSString stringWithFormat:@"%d %@", [p evaluateWithObject:o], p.predicateFormat]);
+        } @catch (NSException *e) { line(f, e.name); }
+    }
+    S("args", ([[NSPredicate predicateWithFormat:@"%K = %@", @"name", @"x"] predicateFormat]));
+    S("expression", [[NSExpression expressionWithFormat:@"2*3+1"] expressionValueWithObject:nil context:nil]);
+}
+
+static void serialization(void) {
+    NSDictionary *o = @{ @"b" : @YES, @"i" : @3, @"d" : @1.5, @"s" : @"ü\"/\n", @"a" : @[ @1, [NSNull null] ] };
+    NSData *j = [NSJSONSerialization dataWithJSONObject:o options:NSJSONWritingSortedKeys error:NULL];
+    S("json", [[[NSString alloc] initWithData:j encoding:NSUTF8StringEncoding] autorelease]);
+    NSData *jp = [NSJSONSerialization dataWithJSONObject:@{ @"a" : @[] } options:NSJSONWritingPrettyPrinted error:NULL];
+    S("jsonPretty", [[[NSString alloc] initWithData:jp encoding:NSUTF8StringEncoding] autorelease]);
+    S("parsed", [NSJSONSerialization JSONObjectWithData:[@"{\"x\":[1,2.5,true,null,\"\\u0041\"]}" dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL]);
+    NSError *err = nil;
+    [NSJSONSerialization JSONObjectWithData:[@"{bad" dataUsingEncoding:NSUTF8StringEncoding] options:0 error:&err];
+    S("jsonError", ([NSString stringWithFormat:@"%@ %ld", err.domain, (long)err.code]));
+    I("valid", [NSJSONSerialization isValidJSONObject:@[ fixedDate() ]]);
+    NSDictionary *pl = @{ @"k" : @[ @1, @"two", fixedDate() ] };
+    NSData *x = [NSPropertyListSerialization dataWithPropertyList:pl format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+    S("plist", [[[NSString alloc] initWithData:x encoding:NSUTF8StringEncoding] autorelease]);
+    S("plistBack", [NSPropertyListSerialization propertyListWithData:x options:0 format:NULL error:NULL]);
+    NSData *k = [NSKeyedArchiver archivedDataWithRootObject:pl requiringSecureCoding:NO error:NULL];
+    S("keyed", [NSKeyedUnarchiver unarchiveObjectWithData:k]);
+    I("keyedLength", k.length);
+    S("base64", [[@"pearOS" dataUsingEncoding:NSUTF8StringEncoding] base64EncodedStringWithOptions:0]);
+    NSData *z = [[@"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" dataUsingEncoding:NSUTF8StringEncoding] compressedDataUsingAlgorithm:NSDataCompressionAlgorithmZlib error:NULL];
+    I("compressed", z.length > 0 && z.length < 20);
+}
+
+static void files(void) {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *d = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"pear-fnd-%d", getpid()]];
+    I("mkdir", [fm createDirectoryAtPath:[d stringByAppendingPathComponent:@"sub"] withIntermediateDirectories:YES attributes:nil error:NULL]);
+    NSString *f = [d stringByAppendingPathComponent:@"a.txt"];
+    I("write", [@"content" writeToFile:f atomically:YES encoding:NSUTF8StringEncoding error:NULL]);
+    I("exists", [fm fileExistsAtPath:f]);
+    BOOL dir = NO; [fm fileExistsAtPath:d isDirectory:&dir]; I("isDir", dir);
+    S("read", [NSString stringWithContentsOfFile:f encoding:NSUTF8StringEncoding error:NULL]);
+    S("contents", join([[fm contentsOfDirectoryAtPath:d error:NULL] sortedArrayUsingSelector:@selector(compare:)]));
+    S("subpaths", join([[fm subpathsAtPath:d] sortedArrayUsingSelector:@selector(compare:)]));
+    S("enumerator", join([[[fm enumeratorAtPath:d] allObjects] sortedArrayUsingSelector:@selector(compare:)]));
+    NSDictionary *at = [fm attributesOfItemAtPath:f error:NULL];
+    I("size", at.fileSize);
+    S("type", at.fileType);
+    I("copy", [fm copyItemAtPath:f toPath:[d stringByAppendingPathComponent:@"b"] error:NULL]);
+    I("move", [fm moveItemAtPath:[d stringByAppendingPathComponent:@"b"] toPath:[d stringByAppendingPathComponent:@"c"] error:NULL]);
+    I("link", [fm createSymbolicLinkAtPath:[d stringByAppendingPathComponent:@"l"] withDestinationPath:@"c" error:NULL]);
+    S("linkDest", [fm destinationOfSymbolicLinkAtPath:[d stringByAppendingPathComponent:@"l"] error:NULL]);
+    I("equal", [fm contentsEqualAtPath:f andPath:[d stringByAppendingPathComponent:@"c"]]);
+    NSError *e = nil;
+    I("missing", [fm removeItemAtPath:[d stringByAppendingPathComponent:@"none"] error:&e]);
+    S("missingError", ([NSString stringWithFormat:@"%@ %ld", e.domain, (long)e.code]));
+    NSFileHandle *h = [NSFileHandle fileHandleForReadingAtPath:f];
+    [h seekToFileOffset:3];
+    S("handle", [h readDataToEndOfFile]);
+    [h closeFile];
+    S("dataFile", [NSData dataWithContentsOfFile:f]);
+    I("remove", [fm removeItemAtPath:d error:NULL]);
+}
+
+static void urls(void) {
+    NSURLComponents *c = [NSURLComponents componentsWithString:@"https://u:p@host.example:81/a%20b?q=1&r=%26#f"];
+    S("scheme", c.scheme); S("host", c.host); S("port", c.port); S("path", c.path); S("query", c.query);
+    S("items", c.queryItems);
+    c.queryItems = @[ [NSURLQueryItem queryItemWithName:@"n" value:@"v w&"] ];
+    S("string", c.string);
+    NSURL *u = [NSURL URLWithString:@"b/c.txt" relativeToURL:[NSURL URLWithString:@"http://h/a/"]];
+    S("absolute", u.absoluteString);
+    S("last", u.lastPathComponent);
+    S("file", [NSURL fileURLWithPath:@"/tmp/x y"].absoluteString);
+}
+
+static void defaults(void) {
+    NSString *suite = [NSString stringWithFormat:@"org.pearos.parity.%d", getpid()];
+    NSUserDefaults *d = [[[NSUserDefaults alloc] initWithSuiteName:suite] autorelease];
+    [d registerDefaults:@{ @"reg" : @"r", @"s" : @"registered" }];
+    S("registered", [d objectForKey:@"reg"]);
+    [d setObject:@"v" forKey:@"s"]; S("string", [d stringForKey:@"s"]);
+    [d setInteger:12 forKey:@"i"]; I("integer", [d integerForKey:@"i"]); S("intString", [d stringForKey:@"i"]);
+    [d setBool:YES forKey:@"b"]; I("bool", [d boolForKey:@"b"]);
+    [d setObject:@"YES" forKey:@"bs"]; I("boolString", [d boolForKey:@"bs"]);
+    [d setDouble:1.25 forKey:@"d"]; D("double", [d doubleForKey:@"d"]);
+    [d setObject:@[ @"a" ] forKey:@"a"]; S("array", join([d arrayForKey:@"a"])); S("stringArray", join([d stringArrayForKey:@"a"]));
+    S("wrongType", [d dictionaryForKey:@"a"]);
+    [d setURL:[NSURL fileURLWithPath:@"/tmp/u"] forKey:@"u"]; S("url", [d URLForKey:@"u"].path); S("urlStored", [d objectForKey:@"u"]);
+    S("kvc", [d valueForKey:@"s"]);
+    [d removeObjectForKey:@"s"]; S("removed", [d objectForKey:@"s"]);
+    S("badObject", ({ [d setObject:[NSObject new] forKey:@"o"]; @"stored"; }));
+    I("sync", [d synchronize]);
+    S("persistent", [[d persistentDomainForName:suite] objectForKey:@"i"]);
+    [d removePersistentDomainForName:suite];
+    S("afterRemove", [d objectForKey:@"i"]);
+}
+
+static void concurrency(void) {
+    NSOperationQueue *q = [[NSOperationQueue new] autorelease];
+    q.maxConcurrentOperationCount = 1;
+    NSMutableString *log = [NSMutableString string];
+    NSBlockOperation *a = [NSBlockOperation blockOperationWithBlock:^{ [log appendString:@"a"]; }];
+    NSBlockOperation *b = [NSBlockOperation blockOperationWithBlock:^{ [log appendString:@"b"]; }];
+    [a addDependency:b];
+    [q addOperations:@[ a, b ] waitUntilFinished:YES];
+    S("dependency", log);
+    I("finished", a.finished && b.finished);
+    [q addOperationWithBlock:^{ [log appendString:@"c"]; }];
+    [q waitUntilAllOperationsAreFinished];
+    S("block", log);
+    __block int n = 0;
+    NSThread *t = [[[NSThread alloc] initWithBlock:^{ n = [NSThread isMainThread] ? 1 : 2; }] autorelease];
+    [t start];
+    while (!t.finished) usleep(1000);
+    I("thread", n);
+    I("main", [NSThread isMainThread]);
+    NSThread.currentThread.threadDictionary[@"k"] = @1;
+    S("threadDictionary", NSThread.currentThread.threadDictionary[@"k"]);
+    NSLock *l = [[NSLock new] autorelease]; [l lock]; I("tryLock", [l tryLock]); [l unlock];
+    NSRecursiveLock *r = [[NSRecursiveLock new] autorelease]; [r lock]; I("recursive", [r tryLock]); [r unlock]; [r unlock];
+    __block int fired = 0;
+    [NSTimer scheduledTimerWithTimeInterval:0.02 repeats:YES block:^(NSTimer *tm) { if (++fired == 3) [tm invalidate]; }];
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
+    I("timer", fired);
+}
+
+static void misc(void) {
+    NSScanner *s = [NSScanner scannerWithString:@"  12 apples, 3.5 0x1F end"];
+    int i = 0; float f = 0; unsigned h = 0; NSString *w = nil;
+    [s scanInt:&i]; [s scanUpToString:@"," intoString:&w]; [s scanString:@"," intoString:NULL]; [s scanFloat:&f]; [s scanHexInt:&h];
+    S("scan", ([NSString stringWithFormat:@"%d %@ %g %u %d", i, w, f, h, s.atEnd]));
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"(\\d+)-(\\d+)" options:0 error:NULL];
+    S("regex", [re stringByReplacingMatchesInString:@"10-20 and 3-4" options:0 range:NSMakeRange(0, 13) withTemplate:@"$2:$1"]);
+    I("matches", [re numberOfMatchesInString:@"10-20 and 3-4" options:0 range:NSMakeRange(0, 13)]);
+    NSUUID *u = [[[NSUUID alloc] initWithUUIDString:@"e621e1f8-c36c-495a-93fc-0c247a3e6e5f"] autorelease];
+    S("uuid", u.UUIDString);
+    S("charset", ([NSString stringWithFormat:@"%d%d%d", [[NSCharacterSet decimalDigitCharacterSet] characterIsMember:'4'],
+                  [[NSCharacterSet letterCharacterSet] characterIsMember:'4'],
+                  [[[NSCharacterSet whitespaceCharacterSet] invertedSet] characterIsMember:' ']]));
+    S("locale", [[[[NSLocale alloc] initWithLocaleIdentifier:@"de_DE"] autorelease] objectForKey:NSLocaleDecimalSeparator]);
+    S("localeName", [posix() localizedStringForLanguageCode:@"ro"]);
+    I("processors", [NSProcessInfo processInfo].processorCount > 0);
+    I("args", [NSProcessInfo processInfo].arguments.count);
+    S("process", [NSProcessInfo processInfo].processName);
+    S("env", [NSProcessInfo processInfo].environment[@"PEAR_PARITY"]);
+    S("bundle", [NSBundle mainBundle].bundlePath.lastPathComponent);
+    S("bundleId", [NSBundle mainBundle].bundleIdentifier);
+    S("localizedMissing", [[NSBundle mainBundle] localizedStringForKey:@"Key" value:@"" table:nil]);
+    S("system", [NSBundle bundleWithPath:@"/System/Library/CoreServices/Finder.app"].bundleIdentifier);
+    S("classFromString", NSStringFromClass(NSClassFromString(@"NSMutableArray")));
+    S("geometry", NSStringFromRect(NSIntersectionRect(NSMakeRect(0, 0, 10, 10), NSMakeRect(5, 5, 10, 10))));
+    NSProgress *p = [NSProgress progressWithTotalUnitCount:4]; p.completedUnitCount = 1;
+    D("progress", p.fractionCompleted);
+    NSUndoManager *um = [[NSUndoManager new] autorelease];
+    NSMutableArray *st = [NSMutableArray arrayWithObject:@1];
+    um.groupsByEvent = NO;
+    [um beginUndoGrouping]; [um registerUndoWithTarget:st selector:@selector(removeObject:) object:@1]; [um endUndoGrouping];
+    I("canUndo", um.canUndo); [um undo]; I("undone", st.count);
+    NSCache *cache = [[NSCache new] autorelease]; [cache setObject:@"v" forKey:@"k"]; S("cache", [cache objectForKey:@"k"]);
+}
+
+// where the classes of this process come from, so that a run that silently used Apple's is noticed
+static void origin(void) {
+    Dl_info di;
+    Class c = NSClassFromString(@"NSFileManager");
+    dladdr((void *)[c instanceMethodForSelector:@selector(contentsOfDirectoryAtPath:error:)], &di);
+    fprintf(stderr, "foundation %s\n", di.dli_fname);
+}
+
+int main(int argc, char **argv) {
+    static const struct { const char *name; void (*run)(void); } sections[] = {
+        {"strings", strings}, {"paths", paths}, {"numbers", numbers}, {"collections", collections}, {"errors", errors},
+        {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
+        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files},
+        {"urls", urls}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
+    };
+    for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {
+        if (argc < 2) {
+            puts(sections[i].name);
+        } else if (!strcmp(argv[1], sections[i].name)) {
+            section = sections[i].name;
+            @autoreleasepool {
+                origin();
+                sections[i].run();
+                line(@"done", @"yes");
+            }
+        }
+    }
+    return 0;
+}

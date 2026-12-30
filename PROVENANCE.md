@@ -5,3 +5,8 @@ Everything under `upstream/` is unmodified source of other open projects, copied
 | folder | origin | commit | licence | files |
 |---|---|---|---|---|
 | `upstream/ravynos-Foundation` | ravynsoft/ravynos Frameworks/Foundation | `60aa4ff4` | MIT (Cocotron by Christopher J. W. Lloyd and contributors; see LICENSE.txt) | 763 (6122 KB) |
+| `upstream/darling-foundation` | darlinghq/darling-foundation (src, include, internal_include, export lists) | `26c9dde` | LGPL-2.1 (LICENSE), with files of GNUstep (LGPL-2.0+), swift-corelibs (Apache-2.0) and MIT parts, see THIRD-PARTY-NOTICES.md | unchanged |
+| `upstream/darling-corefoundation` | darlinghq/darling-corefoundation: NSError.m, NSCharacterSet.m, NSSharedKeyDictionary.m | `d7c5893` | APSL 2.0 (APPLE_LICENSE); written by Apportable | unchanged |
+| `upstream/darling-corefoundation-headers` | the headers of the same repository (symlinks into darlinghq/darling-swift-corelibs-foundation `bec43f6` copied as files) | `d7c5893` | APSL 2.0 / Apache-2.0 (LICENSE.swift-corelibs) | unchanged |
+
+`tools/build.py` builds these sources without editing them: what has to differ is done with compiler options and the files in `ours/port`.  The built `Foundation` is an LGPL-2.1 library (dynamically linked, source in this repository).

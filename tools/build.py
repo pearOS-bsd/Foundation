@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
+"""Build Foundation.framework from upstream/darling-foundation and ours/port against our CoreFoundation.
+
+build.py OUT --cf PATH/CoreFoundation [--deps DIR] [-j N] [--keep-going]
+
+DIR (default: beside this repository) holds checkouts of CoreFoundation,
+libobjc and libsystem (private headers only).  Runs on macOS with Apple's
+clang; OUT/Foundation.framework can be used with DYLD_FRAMEWORK_PATH=OUT
+together with OUT/CoreFoundation.framework (a copy of --cf).
+
+Not for the image.
+"""
+import argparse
+import concurrent.futures
+import os
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DARLING = os.path.join(HERE, "upstream", "darling-foundation")
+CFHEADERS = os.path.join(HERE, "upstream", "darling-corefoundation-headers")
+PORT = os.path.join(HERE, "ours", "port")
+# constants that upstream defines both in NSError.m (CoreFoundation there) and in NSErrorConstants.m
+ERROR_CONSTANTS = """NSCocoaErrorDomain NSRecoveryAttempterErrorKey NSHelpAnchorErrorKey NSLocalizedDescriptionKey NSPOSIXErrorDomain NSMachErrorDomain NSLocalizedRecoverySuggestionErrorKey NSLocalizedFailureReasonErrorKey NSOSStatusErrorDomain NSLocalizedRecoveryOptionsErrorKey""".split()
+FILE_FLAGS = {
+    # our CoreFoundation has the classes of its own objects
+    "NSError.m": ["-D%s=%s_NSError" % (n, n) for n in ERROR_CONSTANTS] + ["-D__NSCFError=__PearUnused_NSCFError"],
+    "NSCharacterSet.m": ["-D__NSCFCharacterSet=__PearUnused_NSCFCharacterSet"],
+    # NSLog.m and NSDebug.m both define it (upstream's linker keeps one)
+    "NSDebug.m": ["-D_NSPrintForDebugger=_NSPrintForDebugger_NSDebug"],
+    "NSUnkeyedPortCoder.m": ["-include", "mach/vm_param.h"],
+    "NSXPCConnection.m": ["-include", "pear_xpc.h"],
+    # NSMachPort of our CoreFoundation has Apple's ivar name for the word upstream calls _reserved
+    "NSPort.m": ["-D_reserved=_retainCount"],
+    "NSAttributedString.m": ["-include", "pear_attributedstring.h"],
+    "NSPropertyListSerialization.m": ["-DPEAR_FRAMEWORK_DECLARATIONS"],
+}
+
+
+def lines(path):
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        return [x for x in (line.split("#")[0].strip() for line in f) if x]
+
+
+def darling_sources():
+    with open(os.path.join(DARLING, "CMakeLists.txt")) as f:
+        block = f.read().split("set(foundation_sources", 1)[1].split("\n)", 1)[0]
+    out = []
+    for name in (line.split("#")[0].strip() for line in block.split("\n")):
+        if name and name not in out:
+            out.append(name)
+    return out
+
+
+def private_headers(out, deps, sdk):
+    """Headers that the SDK does not have, gathered in OUT/private."""
+    priv = os.path.join(out, "private")
+    shutil.rmtree(priv, ignore_errors=True)
+    for d in ("CoreFoundation", "unicode", "objc", "xpc"):
+        os.makedirs(os.path.join(priv, d))
+    public = set(os.listdir(os.path.join(sdk, "System/Library/Frameworks/CoreFoundation.framework/Headers")))
+    for name in os.listdir(CFHEADERS):
+        if name.endswith(".h") and name not in public:
+            shutil.copy(os.path.join(CFHEADERS, name), os.path.join(priv, "CoreFoundation", name))
+    icu = os.path.join(deps, "CoreFoundation", "upstream", "swift-foundation-icu", "include")
+    for name in os.listdir(os.path.join(icu, "_foundation_unicode")):
+        with open(os.path.join(priv, "unicode", name), "w") as f:
+            f.write("#include <_foundation_unicode/%s>\n" % name)
+    shutil.copy(os.path.join(deps, "libobjc", "upstream", "objc4", "runtime", "objc-internal.h"),
+                os.path.join(priv, "objc"))
+    shutil.copy(os.path.join(deps, "libsystem", "src", "libsystem", "include", "bootstrap_priv.h"), priv)
+    shutil.copy(os.path.join(deps, "libsystem", "src", "libclosure", "Block_private.h"), priv)
+    shutil.copy(os.path.join(deps, "libsystem", "src", "libsystem", "include", "xpc", "private.h"),
+                os.path.join(priv, "xpc"))
+    # darling-foundation includes CoreFoundation's private headers with and without the framework prefix
+    return [priv, os.path.join(priv, "CoreFoundation"), icu]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--cf", required=True)
+    ap.add_argument("--deps", default=os.path.dirname(HERE))
+    ap.add_argument("-j", type=int, default=4)
+    ap.add_argument("--keep-going", action="store_true")
+    ap.add_argument("--incremental", action="store_true", help="keep objects newer than their source")
+    a = ap.parse_args()
+    out = os.path.abspath(a.out)
+    os.makedirs(os.path.join(out, "obj"), exist_ok=True)
+    os.makedirs(os.path.join(out, "log"), exist_ok=True)
+    sdk = subprocess.check_output(["xcrun", "--show-sdk-path"], text=True).strip()
+    incs = private_headers(out, a.deps, sdk)
+
+    skip = set(lines(os.path.join(PORT, "skip.txt")))
+    sources = [os.path.join(DARLING, s) for s in darling_sources() if s not in skip]
+    if os.path.isdir(os.path.join(PORT, "src")):
+        sources += sorted(os.path.join(PORT, "src", f) for f in os.listdir(os.path.join(PORT, "src"))
+                          if f.endswith((".m", ".c")))
+    # classes that upstream keeps in darling-corefoundation and macOS keeps in Foundation
+    sources += [os.path.join(HERE, "upstream", "darling-corefoundation", f)
+                for f in ("NSError.m", "NSCharacterSet.m", "NSSharedKeyDictionary.m")]
+    sources.append(os.path.join(HERE, "ours", "classes", "src", "NSPropertyListSerialization.m"))
+    flags = ["-arch", "x86_64", "-mmacosx-version-min=13.0", "-fno-objc-arc", "-fblocks", "-fobjc-exceptions", "-O2", "-g",
+             "-DNSBUILDINGFOUNDATION=1", "-DINCLUDE_OBJC", "-DDEPLOYMENT_TARGET_MACOSX=1",
+             "-D__CONSTANT_CFSTRINGS__=1", "-DOBJC_OLD_DISPATCH_PROTOTYPES=1", "-DDARLING=1", "-w", "-Wno-int-conversion"]
+    for d in [os.path.join(PORT, "include"), os.path.join(DARLING, "include"), os.path.join(DARLING, "include", "Foundation"),
+              os.path.join(DARLING, "src"), os.path.join(DARLING, "internal_include"),
+              os.path.join(HERE, "ours", "classes", "include")] + incs:
+        flags += ["-I", d]
+    flags += ["-idirafter", os.path.join(sdk, "usr/include/xpc"),
+              "-iframework", os.path.join(sdk, "System/Library/Frameworks/Carbon.framework/Frameworks")]
+    for h in ("CoreFoundation_Prefix.h", "macros.h"):
+        flags += ["-include", os.path.join(CFHEADERS, h)]
+    flags += ["-idirafter", os.path.join(sdk, "System/Library/Frameworks/CoreFoundation.framework/Headers")]
+    flags += ["-include", os.path.join(PORT, "include", "pear_prefix.h")]
+
+    def compile_one(src):
+        obj = os.path.join(out, "obj", os.path.basename(src) + ".o")
+        if a.incremental and os.path.exists(obj) and os.path.getmtime(obj) > os.path.getmtime(src):
+            return src, obj, 0, ""
+        lang = []
+        if src.endswith(".tab.c"):
+            lang = ["-x", "objective-c"]
+        elif src.endswith(".c"):
+            lang = ["-fexceptions"]
+        r = subprocess.run(["clang", "-c"] + flags + FILE_FLAGS.get(os.path.basename(src), []) + lang + [src, "-o", obj], capture_output=True, text=True)
+        with open(os.path.join(out, "log", os.path.basename(src) + ".log"), "w") as f:
+            f.write(r.stderr)
+        return src, obj, r.returncode, r.stderr
+
+    objs, failed = [], []
+    with concurrent.futures.ThreadPoolExecutor(a.j) as ex:
+        for src, obj, rc, err in ex.map(compile_one, sources):
+            if rc == 0:
+                objs.append(obj)
+            else:
+                first = next((line for line in err.split("\n") if "error:" in line), err[:200])
+                failed.append(first)
+    print("compiled %d of %d" % (len(objs), len(sources)))
+    for line in failed:
+        print(line)
+    if failed and not a.keep_going:
+        sys.exit(1)
+
+    cfdir = os.path.join(out, "CoreFoundation.framework", "Versions", "A")
+    fdir = os.path.join(out, "Foundation.framework", "Versions", "C")
+    for d in (cfdir, fdir):
+        os.makedirs(d, exist_ok=True)
+    cf = os.path.join(cfdir, "CoreFoundation")
+    shutil.copy(a.cf, cf)
+    subprocess.check_call(["codesign", "-s", "-", "-f", cf], stderr=subprocess.DEVNULL)
+    for link, target in ((os.path.join(out, "CoreFoundation.framework", "CoreFoundation"), "Versions/A/CoreFoundation"),
+                         (os.path.join(out, "Foundation.framework", "Foundation"), "Versions/C/Foundation")):
+        if not os.path.islink(link):
+            os.symlink(target, link)
+    cmd = ["clang", "-dynamiclib", "-arch", "x86_64", "-mmacosx-version-min=13.0", "-nostdlib", "-o", os.path.join(fdir, "Foundation"),
+           "-install_name", "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+           "-compatibility_version", "300", "-current_version", "4040",
+           "-Wl,-reexport_library," + cf, "-Wl,-reexport-lobjc", "-lSystem", "-licucore", "-lxml2", "-lcompression",
+           "-Wl,-weak_framework,CFNetwork",
+           "-Wl,-undefined,dynamic_lookup", "-Wl,-not_for_dyld_shared_cache"] + objs
+    subprocess.check_call(cmd)
+
+
+if __name__ == "__main__":
+    main()
