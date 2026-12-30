@@ -68,3 +68,10 @@ void CFCharacterSetFast(CFMutableCharacterSetRef set) {}
     return length ? self : @"\"\"";
 }
 @end
+
+// ExtensionFoundation (which CoreFoundation loads on demand) subclasses this class of Foundation's: it has to exist for
+// the image to load.  Extension hosting itself is not done.
+@interface _NSExtensionContextVendor : NSObject
+@end
+@implementation _NSExtensionContextVendor
+@end

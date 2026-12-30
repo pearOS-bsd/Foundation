@@ -22,6 +22,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DARLING = os.path.join(HERE, "upstream", "darling-foundation")
 CFHEADERS = os.path.join(HERE, "upstream", "darling-corefoundation-headers")
 PORT = os.path.join(HERE, "ours", "port")
+# the Swift half of Foundation (bridging, the value types): macOS keeps it in the same binary
+OVERLAY = os.path.join(HERE, "upstream", "swift-foundation-overlay")
 # constants that upstream defines both in NSError.m (CoreFoundation there) and in NSErrorConstants.m
 ERROR_CONSTANTS = """NSCocoaErrorDomain NSRecoveryAttempterErrorKey NSHelpAnchorErrorKey NSLocalizedDescriptionKey NSPOSIXErrorDomain NSMachErrorDomain NSLocalizedRecoverySuggestionErrorKey NSLocalizedFailureReasonErrorKey NSOSStatusErrorDomain NSLocalizedRecoveryOptionsErrorKey""".split()
 FILE_FLAGS = {
@@ -78,6 +80,33 @@ def private_headers(out, deps, sdk):
                 os.path.join(priv, "xpc"))
     # darling-foundation includes CoreFoundation's private headers with and without the framework prefix
     return [priv, os.path.join(priv, "CoreFoundation"), icu]
+
+
+def swift_overlay(out, sdk, incremental):
+    """Objects of the Swift overlay and the flags that link them."""
+    obj = os.path.join(out, "obj", "overlay.swift.o")
+    sources = sorted(os.path.join(OVERLAY, f) for f in os.listdir(OVERLAY) if f.endswith(".swift"))
+    shims = os.path.join(OVERLAY, "shims")
+    target = ["-arch", "x86_64", "-mmacosx-version-min=13.0"]
+    if not (incremental and os.path.exists(obj) and os.path.getmtime(obj) > max(map(os.path.getmtime, sources))):
+        cmd = ["xcrun", "swiftc", "-target", "x86_64-apple-macosx13.0", "-sdk", sdk, "-O", "-wmo",
+               "-enable-library-evolution", "-parse-as-library", "-swift-version", "5", "-suppress-warnings",
+               "-module-name", "Foundation", "-module-link-name", "swiftFoundation", "-autolink-force-load",
+               "-module-cache-path", os.path.join(out, "modules"), "-I", shims, "-c", "-o", obj]
+        r = subprocess.run(cmd + sources, capture_output=True, text=True)
+        with open(os.path.join(out, "log", "overlay.swift.log"), "w") as f:
+            f.write(r.stderr)
+        if r.returncode:
+            sys.exit("the Swift overlay does not compile:\n" + "\n".join(
+                x for x in r.stderr.split("\n") if ": error:" in x)[:4000])
+    objs = [obj]
+    for name in ("DataThunks.m", "BundleLookup.mm"):
+        o = os.path.join(out, "obj", name + ".o")
+        subprocess.check_call(["clang", "-c"] + target + ["-fno-objc-arc", "-fblocks", "-w", "-I", shims, os.path.join(OVERLAY, name),
+                                                          "-o", o])
+        objs.append(o)
+    swiftlib = os.path.join(sdk, "usr", "lib", "swift")
+    return objs, ["-L" + swiftlib, "-Wl,-weak_framework,Combine"]
 
 
 def main():
@@ -157,12 +186,13 @@ def main():
                          (os.path.join(out, "Foundation.framework", "Foundation"), "Versions/C/Foundation")):
         if not os.path.islink(link):
             os.symlink(target, link)
+    swift_objs, swift_link = swift_overlay(out, sdk, a.incremental)
     cmd = ["clang", "-dynamiclib", "-arch", "x86_64", "-mmacosx-version-min=13.0", "-nostdlib", "-o", os.path.join(fdir, "Foundation"),
            "-install_name", "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
            "-compatibility_version", "300", "-current_version", "4040",
            "-Wl,-reexport_library," + cf, "-Wl,-reexport-lobjc", "-lSystem", "-licucore", "-lxml2", "-lcompression",
            "-Wl,-weak_framework,CFNetwork",
-           "-Wl,-undefined,dynamic_lookup", "-Wl,-not_for_dyld_shared_cache"] + objs
+           "-Wl,-undefined,dynamic_lookup", "-Wl,-not_for_dyld_shared_cache"] + objs + swift_objs + swift_link
     subprocess.check_call(cmd)
 
 

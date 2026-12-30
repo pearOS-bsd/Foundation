@@ -16,3 +16,13 @@ Each change is marked "Modified for pearOS" in the file; behaviour checked by te
 NSData.m, NSValue.m (-description), NSPathStore.m, NSPathUtilities.m (-stringByAppendingPathExtension:),
 NSStringPredicateOperator.m, NSSubstringPredicateOperator.m (predicate text), NSJSONSerialization.m (writer:
 sorted keys, pretty layout, slash escape), NSDateFormatter.m (a style replaces the format), NSString.m (lossy ASCII).
+
+## upstream/swift-foundation-overlay
+| origin | tag, commit | licence |
+|---|---|---|
+| github.com/swiftlang/swift `stdlib/public/Darwin/Foundation` and its `stdlib/public/SwiftShims` headers (the last published Foundation overlay) | swift-5.3.3-RELEASE, a51d2fefc70a41cf765853739c5037c182bdaad9 | Apache-2.0 with Runtime Library Exception (LICENSE.txt) |
+
+`NSValue.swift` is the output of `utils/gyb` on `NSValue.swift.gyb`.  Changes for today's SDK and standard library, each
+marked "Modified for pearOS": CoreFoundation imported instead of CoreGraphics; NSUInteger arguments converted (the headers
+compiled as this module's own give UInt); `String(_cocoaString:)` declared by its symbol name (SPI today); empty
+dictionaries bridged without the uninitialized-capacity initializer; `DataThunks.m` without `swift/Runtime/Config.h`.

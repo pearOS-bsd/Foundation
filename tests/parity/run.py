@@ -48,11 +48,14 @@ def main():
     prog = os.path.join(out, "foundation_parity")
     subprocess.check_call(["clang", "-arch", "x86_64", "-fno-objc-arc", "-fobjc-exceptions", "-w", "-framework",
                            "Foundation", os.path.join(HERE, "foundation_parity.m"), "-o", prog])
-    sections = subprocess.check_output([prog], text=True).split()
+    # the same for the Swift half
+    sprog = os.path.join(out, "swift_parity")
+    subprocess.check_call(["xcrun", "swiftc", "-swift-version", "5", "-suppress-warnings", "-target",
+                           "x86_64-apple-macosx13.0", os.path.join(HERE, "swift_parity.swift"), "-o", sprog])
     total = equal = 0
     report = []
     ours_env = {"DYLD_FRAMEWORK_PATH": out}
-    for s in sections:
+    for prog, s in [(p, s) for p in (prog, sprog) for s in subprocess.check_output([p], text=True).split()]:
         aout, _, arc = run(prog, s, {})
         oout, oerr, orc = run(prog, s, ours_env)
         used = [x for x in oerr.split("\n") if x.startswith("foundation ")]
