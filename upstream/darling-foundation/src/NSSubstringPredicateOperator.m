@@ -95,11 +95,11 @@ static NSString * const NSSubstringContainsSymbol = @"CONTAINS";
     switch (_position)
     {
         case NSSubstringBeginsWith:
-            return NSSubstringBeginsWithSymbol;
+            return [NSSubstringBeginsWithSymbol stringByAppendingString:[self _modifierString]];  // Modified for pearOS: with the options
         case NSSubstringEndsWith:
-            return NSSubstringEndsWithSymbol;
+            return [NSSubstringEndsWithSymbol stringByAppendingString:[self _modifierString]];  // Modified for pearOS: with the options
         case NSSubstringContains:
-            return NSSubstringContainsSymbol;
+            return [NSSubstringContainsSymbol stringByAppendingString:[self _modifierString]];  // Modified for pearOS: with the options
     }
 }
 

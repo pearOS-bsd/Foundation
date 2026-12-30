@@ -1766,6 +1766,11 @@ CF_INLINE Boolean isALineSeparatorTypeCharacter(UniChar ch, Boolean includeLineE
  */
 - (NSData *)dataUsingEncoding:(NSStringEncoding)encoding allowLossyConversion:(BOOL)lossy
 {
+    // Modified for pearOS: as macOS, a lossy conversion to ASCII drops the accent of a letter before giving up on it
+    if (lossy && encoding == NSASCIIStringEncoding && ![self canBeConvertedToEncoding:encoding]) {
+        NSString *folded = [self stringByFoldingWithOptions:NSDiacriticInsensitiveSearch locale:nil];
+        if (![folded isEqualToString:self]) return [folded dataUsingEncoding:encoding allowLossyConversion:YES];
+    }
     NSUInteger length = [self length];
     CFStringEncoding enc = CFStringConvertNSStringEncodingToEncoding(encoding);
     CFIndex byteLength = 0;

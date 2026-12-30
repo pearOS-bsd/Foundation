@@ -287,6 +287,8 @@ static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehaviorDefault;
         return;
     }
     [_attributes setObject:[NSNumber numberWithUnsignedInteger:style] forKey:@"dateStyle"];
+    // Modified for pearOS: as macOS, a style set later replaces an explicit format
+    [_attributes removeObjectForKey:@"dateFormat"];
     [self _clearFormatter];
 }
 
@@ -319,6 +321,8 @@ static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehaviorDefault;
         return;
     }
     [_attributes setObject:[NSNumber numberWithUnsignedInteger:style] forKey:@"timeStyle"];
+    // Modified for pearOS: as macOS, a style set later replaces an explicit format
+    [_attributes removeObjectForKey:@"dateFormat"];
     [self _clearFormatter];
 }
 

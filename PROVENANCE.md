@@ -10,3 +10,9 @@ Everything under `upstream/` is unmodified source of other open projects, copied
 | `upstream/darling-corefoundation-headers` | the headers of the same repository (symlinks into darlinghq/darling-swift-corelibs-foundation `bec43f6` copied as files) | `d7c5893` | APSL 2.0 / Apache-2.0 (LICENSE.swift-corelibs) | unchanged |
 
 `tools/build.py` builds these sources without editing them: what has to differ is done with compiler options and the files in `ours/port`.  The built `Foundation` is an LGPL-2.1 library (dynamically linked, source in this repository).
+
+## Files of darling-foundation changed for pearOS
+Each change is marked "Modified for pearOS" in the file; behaviour checked by tests/parity against macOS.
+NSData.m, NSValue.m (-description), NSPathStore.m, NSPathUtilities.m (-stringByAppendingPathExtension:),
+NSStringPredicateOperator.m, NSSubstringPredicateOperator.m (predicate text), NSJSONSerialization.m (writer:
+sorted keys, pretty layout, slash escape), NSDateFormatter.m (a style replaces the format), NSString.m (lossy ASCII).

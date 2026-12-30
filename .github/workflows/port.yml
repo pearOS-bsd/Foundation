@@ -1,0 +1,35 @@
+name: foundation-port
+# Builds Foundation.framework (ours/port over upstream/darling-foundation) against our CoreFoundation and runs
+# tests/parity with Apple's frameworks and with ours.  CoreFoundation comes from the last green parity run of
+# its main branch (the variant built to sit under a Foundation).
+on:
+  push:
+    paths: ['ours/port/**', 'ours/classes/**', 'upstream/**', 'tools/build.py', 'tests/parity/**', '.github/workflows/port.yml']
+  pull_request:
+    paths: ['ours/port/**', 'upstream/**', 'tools/build.py', 'tests/parity/**']
+  workflow_dispatch:
+jobs:
+  parity:
+    runs-on: macos-15-intel
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Headers of the lower layers
+        run: |
+          for r in CoreFoundation libobjc libsystem; do git clone -q --depth 1 https://github.com/pearOS-bsd/$r ../deps/$r; done
+          git -C ../deps/CoreFoundation submodule update -q --init --depth 1 upstream/swift-foundation-icu || true
+      - name: Our CoreFoundation
+        run: |
+          id=$(gh run list -R pearOS-bsd/CoreFoundation -w parity -b main -s success -L 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$id" -R pearOS-bsd/CoreFoundation -n CoreFoundation-x86_64-foundation -D ../cf
+          find ../cf -type f
+      - name: Build
+        run: python3 tools/build.py ../out --cf "$(find "$PWD/../cf" -type f -name 'CoreFoundation*' | head -1)" --deps "$PWD/../deps" -j 4
+      - name: Parity
+        run: python3 tests/parity/run.py ../out --report parity.txt --baseline tests/parity/baseline
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foundation-parity
+          path: parity.txt
