@@ -228,6 +228,13 @@ static void loadAE(void)
     return [[[self class] allocWithZone: zone] initWithAEDescNoCopy: &copy];
 }
 
+// Added for pearOS: forget a description that is not this object's (AppKit makes one over an event it was handed
+// with initWithAEDescNoCopy:, then calls this so that dealloc does not dispose of the event)
+- (void) _flushAEDesc {
+    _desc.descriptorType = typeNull;
+    _desc.dataHandle = NULL;
+}
+
 - (const AEDesc *) aeDesc {
     return &_desc;
 }

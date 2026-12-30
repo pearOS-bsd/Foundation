@@ -25,14 +25,13 @@ static NSString * const NSUserInfoKey = @"NS.userinfo";
 
 + (id)allocWithZone:(NSZone *)zone
 {
-    if (self == [NSConcreteNotification class])
-    {
-        return [super allocWithZone:zone];
-    }
-    else
+    // Modified for pearOS: only the abstract class hands out the concrete one; a subclass (AppKit's
+    // _NSViewNotification) gets an instance of itself, as on macOS
+    if (self == [NSNotification class])
     {
         return [NSConcreteNotification allocWithZone:zone];
     }
+    return [super allocWithZone:zone];
 }
 
 - (id)initWithName:(NSString *)name object:(id)anObject userInfo:(NSDictionary *)aUserInfo

@@ -1592,7 +1592,7 @@ static void handle_new_connection(xpc_connection_t connection) {
     return _endpoint;
 }
 
-- (void)set_endpoint: (xpc_endpoint_t)endpoint
+- (void)_setEndpoint: (xpc_endpoint_t)endpoint
 {
     [_endpoint release];
     _endpoint = [endpoint retain];

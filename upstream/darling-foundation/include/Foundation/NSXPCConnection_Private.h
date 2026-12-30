@@ -24,7 +24,7 @@
 
 @interface NSXPCListenerEndpoint (NSXPCPrivateStuff)
 
-@property(retain) xpc_endpoint_t _endpoint;
+@property(retain, setter=_setEndpoint:) xpc_endpoint_t _endpoint; // pearOS: Apple's setter name
 
 - (instancetype)_initWithConnection: (xpc_connection_t)connection;
 

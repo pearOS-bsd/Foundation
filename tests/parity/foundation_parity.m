@@ -357,6 +357,30 @@ static void urls(void) {
     S("absolute", u.absoluteString);
     S("last", u.lastPathComponent);
     S("file", [NSURL fileURLWithPath:@"/tmp/x y"].absoluteString);
+    NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:@"parity-resource.txt"];
+    [@"12345" writeToFile:path atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    NSURL *file = [NSURL fileURLWithPath:path], *none = [NSURL fileURLWithPath:@"/nowhere/at-all"];
+    NSError *error = nil;
+    I("reachable", [file checkResourceIsReachableAndReturnError:NULL]);
+    I("unreachable", [none checkResourceIsReachableAndReturnError:&error]);
+    I("unreachable.code", error.code);
+    error = nil;
+    [u checkResourceIsReachableAndReturnError:&error];
+    I("unsupported.code", error.code);
+    NSDictionary *values = [file resourceValuesForKeys:@[ NSURLNameKey, NSURLIsDirectoryKey, NSURLIsRegularFileKey, NSURLFileSizeKey,
+        NSURLIsPackageKey, NSURLIsHiddenKey, NSURLTypeIdentifierKey, NSURLFileResourceTypeKey ] error:NULL];
+    S("value.name", values[NSURLNameKey]);
+    S("value.directory", [values[NSURLIsDirectoryKey] description]);
+    S("value.regular", [values[NSURLIsRegularFileKey] description]);
+    S("value.size", [values[NSURLFileSizeKey] description]);
+    S("value.package", [values[NSURLIsPackageKey] description]);
+    S("value.hidden", [values[NSURLIsHiddenKey] description]);
+    S("value.type", values[NSURLTypeIdentifierKey]);
+    S("value.kind", values[NSURLFileResourceTypeKey]);
+    id value = @"unset";
+    I("missing.value", [none getResourceValue:&value forKey:NSURLFileSizeKey error:&error]);
+    I("missing.code", error.code);
+    [[NSFileManager defaultManager] removeItemAtPath:path error:NULL];
 }
 
 static void defaults(void) {

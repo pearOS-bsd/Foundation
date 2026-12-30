@@ -3,7 +3,7 @@
 #import <xpc/xpc.h>
 #import "NSXPCSerialization.h"
 
-CF_PRIVATE
+__attribute__((visibility("default"))) // pearOS: exported, as on macOS (BaseBoard uses it)
 @interface NSXPCDecoder : NSXPCCoder {
     xpc_object_t _oolObjects;
     struct NSXPCDeserializer _deserializer;

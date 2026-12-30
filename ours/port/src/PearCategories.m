@@ -284,3 +284,101 @@ static id defaultRedColor;
     return [self dataWithContentsOfURL:url options:options error:error];
 }
 @end
+
+// the language the computer is set to (not what this process was started with)
+@implementation NSLocale (PearDeviceLanguage)
++ (NSString *)_deviceLanguage {
+    NSArray *languages = [[NSUserDefaults standardUserDefaults] persistentDomainForName:NSGlobalDomain][@"AppleLanguages"];
+    NSString *language = languages.firstObject;
+    return language ? [NSLocale componentsFromLocaleIdentifier:language][NSLocaleLanguageCode] : @"en";
+}
+@end
+
+// automatic termination (AppKit asks): macOS offers it to applications that say so in their Info.plist
+@implementation NSProcessInfo (PearTermination)
+- (BOOL)_supportsAutomaticTermination {
+    return [[[NSBundle mainBundle] objectForInfoDictionaryKey:@"NSSupportsAutomaticTermination"] boolValue];
+}
+- (BOOL)_shouldDisableRelaunchOnLoginDueToAutomaticTermination { return NO; }
+- (void)disableAutomaticTermination { [self disableAutomaticTermination:@""]; }
+- (void)enableAutomaticTermination { [self enableAutomaticTermination:@""]; }
+- (void)_enableAutomaticTerminationSupport { self.automaticTerminationSupportEnabled = YES; }
+// nothing here ends a process by itself, so there is no relaunch state to report changes of
+- (void)_setShouldRelaunchDueToAutomaticTerminationStateChangedHandler:(void (^)(void))handler {}
+- (void)_reactivateActivity:(id)activity {}
+@end
+
+// AppKit asks for top-level groups to end after a turn of the run loop, which is how groupsByEvent works here already
+@implementation NSUndoManager (PearTopLevelGroupings)
++ (void)_setEndsTopLevelGroupingsAfterRunLoopIterations:(BOOL)flag {}
++ (void)_endTopLevelGroupings {}
+@end
+
+// a value that refers to an object without keeping it (AppKit's controls hold their targets like this)
+extern id objc_initWeak(id *location, id object);
+extern id objc_loadWeakRetained(id *location);
+extern void objc_destroyWeak(id *location);
+
+@interface NSWeakObjectValue : NSValue {
+    id _weak;
+}
+@end
+@implementation NSWeakObjectValue
+- (instancetype)initWithWeakObject:(id)object {
+    objc_initWeak(&_weak, object);
+    return self;
+}
+- (void)dealloc {
+    objc_destroyWeak(&_weak);
+    [super dealloc];
+}
+- (id)weakObjectValue { return [objc_loadWeakRetained(&_weak) autorelease]; }
+- (id)nonretainedObjectValue { return [self weakObjectValue]; }
+- (void *)pointerValue { return [self weakObjectValue]; }
+- (const char *)objCType { return @encode(id); }
+- (void)getValue:(void *)value { *(id *)value = [self weakObjectValue]; }
+- (BOOL)isEqual:(id)other {
+    return other == self || ([other isKindOfClass:[NSWeakObjectValue class]] && [other weakObjectValue] == [self weakObjectValue]);
+}
+- (NSUInteger)hash { return (NSUInteger)[self weakObjectValue]; }
+- (id)copyWithZone:(NSZone *)zone { return [self retain]; }
+@end
+
+@implementation NSValue (PearWeakObject)
++ (NSValue *)valueWithWeakObject:(id)object { return [[[NSWeakObjectValue alloc] initWithWeakObject:object] autorelease]; }
+- (id)weakObjectValue { return nil; }
+@end
+
+// strings that carry unresolved inflection or localisation intents (UIFoundation asks before drawing): none are
+// made here, so none are marked
+@implementation NSAttributedString (PearIntents)
+- (BOOL)_mayRequireIntentResolution { return NO; }
+- (void)_markIntentsResolved {}
+- (void)_markRequiringIntentResolution {}
+@end
+
+// the resources of a bundle whose file name passes a test: those of the resources folder, then those of the
+// localisations in use (AppKit looks for images this way)
+@implementation NSBundle (PearResourceSearch)
+- (NSArray *)findBundleResourceURLsCallingMethod:(SEL)method passingTest:(BOOL (^)(NSString *name, BOOL *stop))test {
+    NSMutableArray *found = [NSMutableArray array];
+    NSString *resources = self.resourcePath;
+    NSMutableArray *folders = [NSMutableArray arrayWithObject:@""];
+    for (NSString *localization in self.preferredLocalizations) {
+        [folders addObject:[localization stringByAppendingPathExtension:@"lproj"]];
+    }
+    if (![folders containsObject:@"Base.lproj"]) [folders addObject:@"Base.lproj"];
+    NSMutableSet *seen = [NSMutableSet set];
+    BOOL stop = NO;
+    for (NSString *folder in folders) {
+        NSString *path = folder.length ? [resources stringByAppendingPathComponent:folder] : resources;
+        for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:path error:NULL]) {
+            if ([name.pathExtension isEqualToString:@"lproj"] || [seen containsObject:name]) continue;
+            [seen addObject:name];
+            if (test(name, &stop)) [found addObject:[NSURL fileURLWithPath:[path stringByAppendingPathComponent:name]]];
+            if (stop) return found;
+        }
+    }
+    return found;
+}
+@end

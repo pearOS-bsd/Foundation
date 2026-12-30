@@ -519,6 +519,13 @@ static inline void waitCheck(id lock, SEL cmd, pthread_t thread)
     [super dealloc];
 }
 
+// Added for pearOS (NSViewHierarchyLock asks): whether the calling thread holds the lock
+- (BOOL)isLocking
+{
+    pthread_t owner = _nslockLoadThread(&NS_EXTRA(NSRecursiveLock, self)->_thread);
+    return owner && pthread_equal(owner, pthread_self());
+}
+
 - (void)lock
 {
     if (!NS_EXTRA(NSRecursiveLock, self)->_lockIsInitialized)

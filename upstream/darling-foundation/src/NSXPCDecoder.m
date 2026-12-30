@@ -67,6 +67,11 @@
     _collection = &_rootObject;
 }
 
+// Added for pearOS: the name BaseBoard uses on the coder of a message it received
+- (void) beginReadingFromXPCObject: (xpc_object_t) object {
+    [self _startReadingFromXPCObject: object];
+}
+
 - (unsigned char) _bplistVersion {
     return _deserializer.version;
 }

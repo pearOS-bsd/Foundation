@@ -17,9 +17,52 @@
 @implementation NSCompletionCheckingResult
 @end
 
-@interface NSConcreteMutableAttributedString : NSMutableAttributedString
+// The concrete mutable attributed string UIFoundation's text storage is built on: the primitives, over one of
+// CoreFoundation's.  A subclass overrides them and calls through.
+@interface NSConcreteMutableAttributedString : NSMutableAttributedString {
+    CFMutableAttributedStringRef _storage;
+}
 @end
 @implementation NSConcreteMutableAttributedString
+- (instancetype)initWithString:(NSString *)string attributes:(NSDictionary *)attributes {
+    _storage = CFAttributedStringCreateMutable(NULL, 0);
+    if (string.length) {
+        CFAttributedStringReplaceString(_storage, CFRangeMake(0, 0), (CFStringRef)string);
+        if (attributes) CFAttributedStringSetAttributes(_storage, CFRangeMake(0, string.length), (CFDictionaryRef)attributes, true);
+    }
+    return self;
+}
+- (instancetype)init { return [self initWithString:@"" attributes:nil]; }
+- (instancetype)initWithString:(NSString *)string { return [self initWithString:string attributes:nil]; }
+- (instancetype)initWithAttributedString:(NSAttributedString *)other {
+    self = [self initWithString:other.string attributes:nil];
+    NSUInteger length = other.length;
+    for (NSRange range = NSMakeRange(0, 0); NSMaxRange(range) < length;) {
+        NSDictionary *attributes = [other attributesAtIndex:NSMaxRange(range) effectiveRange:&range];
+        CFAttributedStringSetAttributes(_storage, CFRangeMake(range.location, range.length), (CFDictionaryRef)attributes, true);
+    }
+    return self;
+}
+- (void)dealloc {
+    if (_storage) CFRelease(_storage);
+    [super dealloc];
+}
+- (NSUInteger)length { return CFAttributedStringGetLength(_storage); }
+- (NSString *)string { return (NSString *)CFAttributedStringGetString(_storage); }
+- (NSDictionary *)attributesAtIndex:(NSUInteger)index effectiveRange:(NSRangePointer)range {
+    if (index >= self.length) [NSException raise:NSRangeException format:@"index %lu out of bounds", (unsigned long)index];
+    CFRange found;
+    NSDictionary *attributes = (NSDictionary *)CFAttributedStringGetAttributes(_storage, index, &found);
+    if (range) *range = NSMakeRange(found.location, found.length);
+    return attributes;
+}
+- (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string {
+    CFAttributedStringReplaceString(_storage, CFRangeMake(range.location, range.length), (CFStringRef)string);
+}
+- (void)setAttributes:(NSDictionary *)attributes range:(NSRange)range {
+    CFAttributedStringSetAttributes(_storage, CFRangeMake(range.location, range.length),
+                                    (CFDictionaryRef)(attributes ?: @{}), true);
+}
 @end
 
 @interface NSPinyinString : NSString {
@@ -131,9 +174,97 @@ void *_NSSoftLinkingLoadFramework(NSString *umbrella, NSString *name) {
 @end
 @implementation NSBigMutableString
 @end
-@interface NSMutableRLEArray : NSObject
+// An array of objects stored as runs: an object and how many places in a row it fills (TextKit keeps layout
+// fragments by character range in one).  Neighbouring runs join when they hold the very same object.
+typedef struct {
+    NSUInteger length;
+    id object;
+} PearRun;
+
+@interface NSRLEArray : NSObject <NSCopying, NSMutableCopying> {
+    @public
+    PearRun *_runs;
+    NSUInteger _used, _room, _count;
+}
+@end
+
+static void splice(NSRLEArray *a, NSRange range, id object, NSUInteger length, BOOL insert) {
+    NSRange r = range;
+    if (insert) r.length = 0;
+    if (NSMaxRange(r) > a->_count) [NSException raise:NSRangeException format:@"NSMutableRLEArray: Out of bounds"];
+    PearRun *out = malloc((a->_used + 3) * sizeof(PearRun));
+    NSUInteger used = 0, at = 0;
+#define PUT(n, o) do { \
+        if ((n) == 0) break; \
+        if (used && out[used - 1].object == (o)) out[used - 1].length += (n); \
+        else out[used++] = (PearRun){(n), [(o) retain]}; \
+    } while (0)
+    for (NSUInteger i = 0; i < a->_used; i++) {
+        NSUInteger end = at + a->_runs[i].length;
+        if (at < r.location) PUT(MIN(end, r.location) - at, a->_runs[i].object);
+        at = end;
+    }
+    PUT(length, object);
+    at = 0;
+    for (NSUInteger i = 0; i < a->_used; i++) {
+        NSUInteger end = at + a->_runs[i].length;
+        if (end > NSMaxRange(r)) PUT(end - MAX(at, NSMaxRange(r)), a->_runs[i].object);
+        at = end;
+    }
+#undef PUT
+    for (NSUInteger i = 0; i < a->_used; i++) [a->_runs[i].object release];
+    free(a->_runs);
+    a->_runs = out;
+    a->_used = used;
+    a->_count = a->_count - r.length + length;
+}
+
+@implementation NSRLEArray
+- (void)dealloc {
+    for (NSUInteger i = 0; i < _used; i++) [_runs[i].object release];
+    free(_runs);
+    [super dealloc];
+}
+- (NSUInteger)count { return _count; }
+- (id)objectAtIndex:(NSUInteger)index effectiveRange:(NSRange *)range runIndex:(NSUInteger *)runIndex {
+    NSUInteger at = 0;
+    for (NSUInteger i = 0; i < _used; i++) {
+        if (index < at + _runs[i].length) {
+            if (range) *range = NSMakeRange(at, _runs[i].length);
+            if (runIndex) *runIndex = i;
+            return _runs[i].object;
+        }
+        at += _runs[i].length;
+    }
+    [NSException raise:NSRangeException format:@"NSMutableRLEArray objectAtIndex:effectiveRange:: Out of bounds"];
+    return nil;
+}
+- (id)objectAtIndex:(NSUInteger)index effectiveRange:(NSRange *)range {
+    return [self objectAtIndex:index effectiveRange:range runIndex:NULL];
+}
+- (id)objectAtRunIndex:(NSUInteger)index length:(NSUInteger *)length {
+    if (index >= _used) [NSException raise:NSRangeException format:@"NSRLEArray objectAtRunIndex:length:: Out of bounds"];
+    if (length) *length = _runs[index].length;
+    return _runs[index].object;
+}
+- (id)copyWith:(Class)cls {
+    NSRLEArray *copy = [[cls alloc] init];
+    for (NSUInteger i = 0; i < _used; i++) splice(copy, NSMakeRange(copy->_count, 0), _runs[i].object, _runs[i].length, NO);
+    return copy;
+}
+- (id)copyWithZone:(NSZone *)zone { return [self copyWith:[NSRLEArray class]]; }
+- (id)mutableCopyWithZone:(NSZone *)zone { return [self copyWith:NSClassFromString(@"NSMutableRLEArray")]; }
+@end
+
+@interface NSMutableRLEArray : NSRLEArray
 @end
 @implementation NSMutableRLEArray
+- (void)insertObject:(id)object range:(NSRange)range { splice(self, range, object, range.length, YES); }
+- (void)deleteObjectsInRange:(NSRange)range { if (range.length) splice(self, range, nil, 0, NO); }
+- (void)replaceObjectsInRange:(NSRange)range withObject:(id)object length:(NSUInteger)length {
+    if (range.length) splice(self, range, object, length, NO);
+}
+- (void)_setBlockCapacity:(NSUInteger)capacity {}
 @end
 @interface NSEmojiCheckingResult : NSTextCheckingResult
 @end
@@ -146,4 +277,10 @@ void *_NSSoftLinkingLoadFramework(NSString *umbrella, NSString *name) {
 @interface NSZipFileArchive : NSObject
 @end
 @implementation NSZipFileArchive
+@end
+
+// named by the localized number format attribute; no behaviour yet
+@interface NSLocalizedNumberFormatRule : NSObject
+@end
+@implementation NSLocalizedNumberFormatRule
 @end
