@@ -2,7 +2,7 @@
 
 Foundation: the NS* classes.  Started in `SDK/foundation` (NSIndexPath, NSNull, NSSortDescriptor) and to be moved here.
 
-**Status: started** — the first slice is done: the exported C functions and string constants (`ours/functions`, see below).  The classes are still to come.  It is one piece of a cache of our own for pearOS (see `docs/development/CACHE-LIBRARIES.md` in https://github.com/pearOS-bsd/docs).
+**Status: started** — done: the exported C functions and string constants (`ours/functions`, see below), and a first `Foundation.framework` with classes (`tools/build.py`, `ours/port` over `upstream/darling-foundation`; not in the image; see `docs/development/FOUNDATION.md`).  It is one piece of a cache of our own for pearOS (see `docs/development/CACHE-LIBRARIES.md` in https://github.com/pearOS-bsd/docs).
 
 Source: written from the behaviour of Foundation; swift-corelibs-foundation as a reference.
 
