@@ -82,10 +82,15 @@ def private_headers(out, deps, sdk):
     return [priv, os.path.join(priv, "CoreFoundation"), icu]
 
 
-def swift_overlay(out, sdk, incremental):
+# the parts of the overlay that conform Foundation's types to Combine's protocols
+COMBINE = ("CombineTypealiases.swift", "Publishers+", "Schedulers+")
+
+
+def swift_overlay(out, sdk, incremental, combine):
     """Objects of the Swift overlay and the flags that link them."""
-    obj = os.path.join(out, "obj", "overlay.swift.o")
-    sources = sorted(os.path.join(OVERLAY, f) for f in os.listdir(OVERLAY) if f.endswith(".swift"))
+    obj = os.path.join(out, "obj", "overlay-combine.swift.o" if combine else "overlay.swift.o")
+    sources = sorted(os.path.join(OVERLAY, f) for f in os.listdir(OVERLAY)
+                     if f.endswith(".swift") and (combine or not f.startswith(COMBINE)))
     shims = os.path.join(OVERLAY, "shims")
     target = ["-arch", "x86_64", "-mmacosx-version-min=13.0"]
     if not (incremental and os.path.exists(obj) and os.path.getmtime(obj) > max(map(os.path.getmtime, sources))):
@@ -93,6 +98,7 @@ def swift_overlay(out, sdk, incremental):
                "-enable-library-evolution", "-parse-as-library", "-swift-version", "5", "-suppress-warnings",
                "-module-name", "Foundation", "-module-link-name", "swiftFoundation", "-autolink-force-load",
                "-module-cache-path", os.path.join(out, "modules"), "-I", shims, "-c", "-o", obj]
+        cmd += ["-D", "PEAR_COMBINE"] if combine else []
         r = subprocess.run(cmd + sources, capture_output=True, text=True)
         with open(os.path.join(out, "log", "overlay.swift.log"), "w") as f:
             f.write(r.stderr)
@@ -106,7 +112,7 @@ def swift_overlay(out, sdk, incremental):
                                                           "-o", o])
         objs.append(o)
     swiftlib = os.path.join(sdk, "usr", "lib", "swift")
-    return objs, ["-L" + swiftlib, "-Wl,-weak_framework,Combine"]
+    return objs, ["-L" + swiftlib] + (["-Wl,-weak_framework,Combine"] if combine else [])
 
 
 # symbols macOS's Foundation re-exports from another library (ours/port/reexport/NAME.txt): the same here
@@ -141,6 +147,15 @@ def main():
     ap.add_argument("--cf", required=True)
     ap.add_argument("--deps", default=os.path.dirname(HERE))
     ap.add_argument("-j", type=int, default=4)
+    ap.add_argument("--apple-reexports", action="store_true",
+                    help="re-export what macOS's Foundation re-exports; needs libraries that export all of it (macOS's "
+                         "own: pearOS's do not yet, and its loader then refuses the framework)")
+    ap.add_argument("--combine", action="store_true",
+                    help="the Combine conformances of the Swift overlay; pearOS's Combine loads a libswiftFoundation that "
+                         "needs more of Foundation than there is, so not by default yet")
+    ap.add_argument("--no-swift", action="store_true",
+                    help="without the Swift overlay: for a pearOS root, whose libswiftDispatch brings in a "
+                         "libswiftFoundation that needs URL loading symbols neither Foundation nor CFNetwork there has")
     ap.add_argument("--keep-going", action="store_true")
     ap.add_argument("--incremental", action="store_true", help="keep objects newer than their source")
     a = ap.parse_args()
@@ -212,12 +227,12 @@ def main():
                          (os.path.join(out, "Foundation.framework", "Foundation"), "Versions/C/Foundation")):
         if not os.path.islink(link):
             os.symlink(target, link)
-    swift_objs, swift_link = swift_overlay(out, sdk, a.incremental)
+    swift_objs, swift_link = ([], []) if a.no_swift else swift_overlay(out, sdk, a.incremental, a.combine)
     cmd = ["clang", "-dynamiclib", "-arch", "x86_64", "-mmacosx-version-min=13.0", "-nostdlib", "-o", os.path.join(fdir, "Foundation"),
            "-install_name", "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
            "-compatibility_version", "300", "-current_version", "4040",
            "-Wl,-reexport_library," + cf, "-Wl,-reexport-lobjc", "-lSystem", "-licucore", "-lxml2", "-lcompression",
-                      "-Wl,-undefined,dynamic_lookup", "-Wl,-not_for_dyld_shared_cache"] + objs + swift_objs + swift_link + reexports(out)
+                      "-Wl,-undefined,dynamic_lookup", "-Wl,-not_for_dyld_shared_cache"] + objs + swift_objs + swift_link + (reexports(out) if a.apple_reexports else ["-Wl,-weak_framework,CFNetwork"])
     subprocess.check_call(cmd)
 
 

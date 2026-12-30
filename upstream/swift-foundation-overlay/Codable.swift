@@ -57,7 +57,8 @@ extension DecodingError {
 }
 
 // Only support 64bit
-#if !(os(iOS) && (arch(i386) || arch(arm)))
+// Modified for pearOS: the Combine conformances only with -D PEAR_COMBINE
+#if PEAR_COMBINE
 
 import Combine
 
