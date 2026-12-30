@@ -353,7 +353,7 @@ static void formatted(void) {
     NSAttributedString *r = [[NSAttributedString alloc] initWithFormat:format options:0 locale:nil, @"file", (long)3];
     S("format.string", r.string);
     NSRange range;
-    S("format.attribute", [r attribute:@"k" atIndex:0 effectiveRange:&range]);
+    S("format.attribute", [r attribute:@"k" atIndex:0 longestEffectiveRange:&range inRange:NSMakeRange(0, r.length)]);
     I("format.range", range.length);
 }
 
