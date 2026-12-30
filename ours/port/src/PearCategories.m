@@ -205,3 +205,69 @@ static long long asInteger(NSNumber *n) {
 - (void)encodeWithCoder:(NSCoder *)coder { }
 + (BOOL)supportsSecureCoding { return YES; }
 @end
+
+// AppKit gives number formatters the red of its colours (for negative values shown in red)
+static id defaultRedColor;
+
+@implementation NSNumberFormatter (PearRedColor)
++ (void)_setDefaultRedColor:(id)color {
+    if (color != defaultRedColor) {
+        [defaultRedColor release];
+        defaultRedColor = [color retain];
+    }
+}
++ (id)_defaultRedColor { return defaultRedColor; }
+@end
+
+// no iCloud yet: no process has a ubiquity container
+@implementation NSFileManager (PearUbiquity)
+- (BOOL)_processHasUbiquityContainerEntitlement { return NO; }
+@end
+
+// the one of `languages` that suits the preferred ones best; nil when none has the language of a preferred one
+@implementation NSLocale (PearMostPreferred)
++ (NSString *)mostPreferredLanguageOf:(NSArray *)languages withPreferredLanguages:(NSArray *)preferred
+                             forUsage:(NSUInteger)usage options:(NSUInteger)options {
+    for (NSString *wanted in preferred ?: [NSLocale preferredLanguages]) {
+        NSString *language = [[wanted componentsSeparatedByCharactersInSet:
+                                  [NSCharacterSet characterSetWithCharactersInString:@"-_"]] firstObject];
+        for (NSString *candidate in languages) {
+            NSString *other = [[candidate componentsSeparatedByCharactersInSet:
+                                   [NSCharacterSet characterSetWithCharactersInString:@"-_"]] firstObject];
+            if ([other isEqualToString:language])
+                return [[NSBundle preferredLocalizationsFromArray:languages forPreferences:@[ wanted ]] firstObject] ?: candidate;
+        }
+    }
+    return nil;
+}
+@end
+
+// manual observation changes of a key path (AppKit's controllers): the observers ask the object for the values
+@implementation NSObject (PearNotifyObservers)
+- (void)_notifyObserversForKeyPath:(NSString *)path change:(NSDictionary *)change {
+    // NSObject's own: NSController's willChange and didChange come back here
+    static SEL will, did;
+    will = @selector(willChangeValueForKey:);
+    did = @selector(didChangeValueForKey:);
+    ((void (*)(id, SEL, NSString *))class_getMethodImplementation([NSObject class], will))(self, will, path);
+    ((void (*)(id, SEL, NSString *))class_getMethodImplementation([NSObject class], did))(self, did, path);
+}
+- (void)_notifyObserversOfChangeFromValuesForKeys:(NSDictionary *)from toValuesForKeys:(NSDictionary *)to {
+    NSMutableSet *keys = [NSMutableSet setWithArray:from.allKeys ?: @[]];
+    [keys addObjectsFromArray:to.allKeys ?: @[]];
+    for (NSString *key in keys) [self _notifyObserversForKeyPath:key change:nil];
+}
+@end
+
+@implementation NSBundle (PearLocalization)
+- (NSString *)localizedStringForKey:(NSString *)key value:(NSString *)value table:(NSString *)table
+                       localization:(NSString *)localization {
+    if (localization) {
+        NSString *path = [self pathForResource:table.length ? table : @"Localizable" ofType:@"strings" inDirectory:nil
+                               forLocalization:localization];
+        NSString *found = path ? [NSDictionary dictionaryWithContentsOfFile:path][key] : nil;
+        if (found) return found;
+    }
+    return [self localizedStringForKey:key value:value table:table];
+}
+@end

@@ -9,6 +9,9 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/xattr.h>
+#include <sys/stat.h>
+#include <malloc/malloc.h>
+#include <dlfcn.h>
 
 // --- the collectable allocators of the retired garbage collector: plain memory ---------------------------------------
 
@@ -18,29 +21,12 @@ void *NSReallocateScannedUncollectable(void *ptr, NSUInteger size) { return real
 
 BOOL NSIntersectsRange(NSRange a, NSRange b) { return NSIntersectionRange(a, b).length != 0; }
 
-// NSDictionaryOfVariableBindings(a, b): "a, b" and the objects
-NSDictionary *_NSDictionaryOfVariableBindings(NSString *names, id first, ...) {
-    NSMutableDictionary *bindings = [NSMutableDictionary dictionary];
-    va_list values;
-    va_start(values, first);
-    id value = first;
-    for (NSString *name in [names componentsSeparatedByString:@","]) {
-        if (!value) break;
-        bindings[[name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]] = value;
-        value = va_arg(values, id);
-    }
-    va_end(values);
-    return bindings;
-}
-
 // --- an object made on first use: the slot holds the placeholder until then ------------------------------------------
 
 id _NSFaultInObject(id *slot, id placeholder, id (^make)(void)) {
     if (*slot != placeholder) return *slot;
-    id object = [make() retain];
-    if (object == placeholder) {
-        [object release];
-    } else if (!__sync_bool_compare_and_swap((void **)slot, (void *)placeholder, (void *)object)) {
+    id object = make(); // the block answers a retained object
+    if (!__sync_bool_compare_and_swap((void **)slot, (void *)placeholder, (void *)object)) {
         [object release];
     }
     return *slot;
@@ -111,4 +97,107 @@ NSDictionary *_NSReadExtendedAttributesFromFileDescriptor(int fd, NSArray *names
         attributes[name] = value;
     }
     return attributes;
+}
+
+// NSUserDefaults (NSUserDefaults_inDomain): a value of one domain, without the search list
+@interface NSUserDefaults (PearInDomain)
+@end
+@implementation NSUserDefaults (PearInDomain)
+- (id)objectForKey:(NSString *)key inDomain:(NSString *)domain {
+    return [(id)CFPreferencesCopyAppValue((CFStringRef)key, (CFStringRef)domain) autorelease];
+}
+- (void)setObject:(id)value forKey:(NSString *)key inDomain:(NSString *)domain {
+    CFPreferencesSetAppValue((CFStringRef)key, (CFPropertyListRef)value, (CFStringRef)domain);
+}
+- (void)removeObjectForKey:(NSString *)key inDomain:(NSString *)domain {
+    CFPreferencesSetAppValue((CFStringRef)key, NULL, (CFStringRef)domain);
+}
+@end
+
+// --- what AppKit imports besides (as macOS's Foundation does them) -------------------------------------------------
+
+id _NSFaultInObjectWithCleanup(id *slot, id (^make)(void), SEL cleanup) {
+    if (*slot) return *slot;
+    id object = make();
+    if (!__sync_bool_compare_and_swap((void **)slot, NULL, (void *)object) && object) [object performSelector:cleanup];
+    return *slot;
+}
+
+id *NSAllocateObjectArray(NSUInteger count) {
+    if (count >> 61) [NSException raise:NSMallocException format:@"NSAllocateObjectArray: %lu is too many", count];
+    return calloc(count, sizeof(id));
+}
+void NSFreeObjectArray(id *array) { free(array); }
+
+void NSZoneReallyFree(NSZone *zone, void *ptr) {
+    if (zone) malloc_zone_free((malloc_zone_t *)zone, ptr);
+    else free(ptr);
+}
+
+NSUInteger NSIntegralRectFlipOptions(NSUInteger options) {
+    return (((options >> 2) & 0x20202) | (options & ~(NSUInteger)0xa0a0a)) + (NSUInteger)(options & 0x20202) * 4;
+}
+
+NSStringEncoding _NSDefaultFileSystemEncoding(void) { return NSUTF8StringEncoding; }
+
+// NSExceptionHandling: one door in CoreFoundation
+extern void *_CFDoExceptionOperation(long operation, void *function, void *context);
+void *_NSAddAltHandler2(void *handler, void *context) { return _CFDoExceptionOperation(0x6e, handler, context); }
+void _NSRemoveAltHandler2(void *token) { _CFDoExceptionOperation(0x6f, token, NULL); }
+void *_NSExceptionHandlerCount(void) { return _CFDoExceptionOperation(0x82, NULL, NULL); }
+void _NSRaiseError(void *exception) { _CFDoExceptionOperation(0x8c, exception, NULL); }
+
+static NSError *pathError(NSInteger code, id pathOrURL, NSError *underlying) {
+    NSMutableDictionary *info = [NSMutableDictionary dictionary];
+    if (pathOrURL) info[[pathOrURL isKindOfClass:[NSURL class]] ? NSURLErrorKey : NSFilePathErrorKey] = pathOrURL;
+    if (underlying) info[NSUnderlyingErrorKey] = underlying;
+    return [NSError errorWithDomain:NSCocoaErrorDomain code:code userInfo:info];
+}
+
+NSError *_NSErrorWithFilePath(NSInteger code, id pathOrURL) { return pathError(code, pathOrURL, nil); }
+
+// File Manager's OSStatus values: -34 dskFulErr, -43 fnfErr, -45 fLckdErr, -120 dirNFErr, -1425, -5000 afpAccessDenied
+NSError *_NSErrorWithFilePathAndOSStatus(OSStatus status, id pathOrURL, BOOL reading) {
+    NSInteger code;
+    if (reading)
+        code = status == -43 || status == -120 ? NSFileReadNoSuchFileError
+             : status == -5000 ? NSFileReadNoPermissionError : NSFileReadUnknownError;
+    else
+        code = status == -34 || status == -1425 ? NSFileWriteOutOfSpaceError
+             : status == -45 || status == -5000 ? NSFileWriteNoPermissionError : NSFileWriteUnknownError;
+    return pathError(code, pathOrURL, [NSError errorWithDomain:NSOSStatusErrorDomain code:status userInfo:nil]);
+}
+
+// --- the NeXT file calls ---------------------------------------------------------------------------------------------
+
+int _NXStatFile(NSString *path, struct stat *info) { return stat(path.fileSystemRepresentation, info); }
+
+int _NXAccessFile(NSString *path, int mode) {
+    NSFileManager *files = [NSFileManager defaultManager];
+    if (!mode) return [files fileExistsAtPath:path] ? 0 : -1;
+    BOOL ok = (mode & 4) ? [files isReadableFileAtPath:path] : YES;
+    if (ok && (mode & 2)) ok = [files isWritableFileAtPath:path];
+    if (ok && (mode & 1)) ok = [files isExecutableFileAtPath:path];
+    return ok ? 0 : -1;
+}
+
+int _NXMakeDirs(NSString *path) {
+    return [[NSFileManager defaultManager] createDirectoryAtPath:path withIntermediateDirectories:YES attributes:nil
+                                                           error:NULL] ? 0 : -1;
+}
+
+// --- soft linking ----------------------------------------------------------------------------------------------------
+
+extern void *_NSSoftLinkingLoadFramework(NSString *umbrella, NSString *name);
+
+void *_NSSoftLinkingGetFrameworkFunction(NSString *umbrella, NSString *name, const char *function, void **handle) {
+    if (!*handle) *handle = _NSSoftLinkingLoadFramework(umbrella, name);
+    void *symbol = *handle ? dlsym(*handle, function) : NULL;
+    if (!symbol) NSLog(@"no %s in %@", function, name);
+    return symbol;
+}
+
+// no sandbox yet: the related item is accessible as it is
+BOOL _NSFileSandboxingRequestRelatedItemExtension(NSURL *primary, NSURL *related) {
+    return primary.isFileURL && related.isFileURL;
 }

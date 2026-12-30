@@ -109,6 +109,32 @@ def swift_overlay(out, sdk, incremental):
     return objs, ["-L" + swiftlib, "-Wl,-weak_framework,Combine"]
 
 
+# symbols macOS's Foundation re-exports from another library (ours/port/reexport/NAME.txt): the same here
+REEXPORT = {
+    "CoreAutoLayout": "/System/Library/PrivateFrameworks/CoreAutoLayout.framework/Versions/A/CoreAutoLayout",
+    "CFNetwork": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork",
+    "CoreServices": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+}
+
+
+def reexports(out):
+    """Weakly linked text stubs of those libraries and the list of the symbols to pass on."""
+    flags, names = [], []
+    for name, install in REEXPORT.items():
+        symbols = lines(os.path.join(PORT, "reexport", name + ".txt"))
+        stub = os.path.join(out, "private", name + ".tbd")
+        with open(stub, "w") as f:
+            f.write("--- !tapi-tbd\ntbd-version: 4\ntargets: [ x86_64-macos ]\ninstall-name: '%s'\nexports:\n"
+                    "  - targets: [ x86_64-macos ]\n    symbols: [ %s ]\n...\n"
+                    % (install, ", ".join("'%s'" % x for x in symbols)))
+        flags.append("-Wl,-weak_library," + stub)
+        names += symbols
+    listing = os.path.join(out, "private", "reexported.txt")
+    with open(listing, "w") as f:
+        f.write("\n".join(names) + "\n")
+    return flags + ["-Wl,-reexported_symbols_list," + listing]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
@@ -191,8 +217,7 @@ def main():
            "-install_name", "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
            "-compatibility_version", "300", "-current_version", "4040",
            "-Wl,-reexport_library," + cf, "-Wl,-reexport-lobjc", "-lSystem", "-licucore", "-lxml2", "-lcompression",
-           "-Wl,-weak_framework,CFNetwork",
-           "-Wl,-undefined,dynamic_lookup", "-Wl,-not_for_dyld_shared_cache"] + objs + swift_objs + swift_link
+                      "-Wl,-undefined,dynamic_lookup", "-Wl,-not_for_dyld_shared_cache"] + objs + swift_objs + swift_link + reexports(out)
     subprocess.check_call(cmd)
 
 

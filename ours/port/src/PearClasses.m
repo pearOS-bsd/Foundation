@@ -125,3 +125,25 @@ void *_NSSoftLinkingLoadFramework(NSString *umbrella, NSString *name) {
 }
 - (id)_frameworkDelegate { return objc_getAssociatedObject(self, @selector(_frameworkDelegate)); }
 @end
+
+// classes AppKit and UIFoundation name; loaded, their own behaviour not written yet
+@interface NSBigMutableString : NSMutableString
+@end
+@implementation NSBigMutableString
+@end
+@interface NSMutableRLEArray : NSObject
+@end
+@implementation NSMutableRLEArray
+@end
+@interface NSEmojiCheckingResult : NSTextCheckingResult
+@end
+@implementation NSEmojiCheckingResult
+@end
+@interface NSTextCheckingKeyEvent : NSObject
+@end
+@implementation NSTextCheckingKeyEvent
+@end
+@interface NSZipFileArchive : NSObject
+@end
+@implementation NSZipFileArchive
+@end
