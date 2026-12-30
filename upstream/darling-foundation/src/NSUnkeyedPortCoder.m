@@ -753,7 +753,8 @@ static unsigned int encodeReturnValueType(const char *type) {
     encodeSelector(self, [invocation selector]);
     encodeString(self, [[signature _typeString] UTF8String]);
 
-    NSMethodType *returnValue = [signature _argInfo: 0];
+    // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+    struct { const char *type; } returnValueInfo = { [signature methodReturnType] }, *returnValue = &returnValueInfo;
     // Note: this is obviously lossy, for example it will encode
     // _C_STRUCT_B, but not the item types, for a struct. And why
     // even bother considering we have encoded the full type above
@@ -763,7 +764,8 @@ static unsigned int encodeReturnValueType(const char *type) {
     encodeInteger(self, &encodedReturnValueType, sizeof(encodedReturnValueType));
 
     for (NSUInteger index = 2; index < numberOfArguments; index++) {
-        NSMethodType *arg = [signature _argInfo: index + 1];
+        // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+        struct { const char *type; } argInfo = { [signature getArgumentTypeAtIndex: (index + 1) - 1] }, *arg = &argInfo;
         const char *type = stripQualifiersAndComments(arg->type);
         if (type[0] == _C_PTR) {
             if (isUnknownPointer(type)) {
@@ -821,7 +823,8 @@ static unsigned int encodeReturnValueType(const char *type) {
     // TODO: is this used in any way...?
 
     for (NSUInteger index = 2; index < numberOfArguments; index++) {
-        NSMethodType *arg = [signature _argInfo: index + 1];
+        // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+        struct { const char *type; } argInfo = { [signature getArgumentTypeAtIndex: (index + 1) - 1] }, *arg = &argInfo;
         const char *type = stripQualifiersAndComments(arg->type);
         if (type[0] == _C_PTR) {
             if (isUnknownPointer(type)) {
@@ -867,7 +870,8 @@ static unsigned int encodeReturnValueType(const char *type) {
 - (void) encodeReturnValue: (NSInvocation *) invocation {
     // Start by actually encoding the return value.
     NSMethodSignature *signature = [invocation methodSignature];
-    NSMethodType *returnValue = [signature _argInfo: 0];
+    // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+    struct { const char *type; } returnValueInfo = { [signature methodReturnType] }, *returnValue = &returnValueInfo;
     const char *returnValueType = stripQualifiersAndComments(returnValue->type);
     if (returnValueType[0] != _C_VOID) {
         [self encodeValueOfObjCType: returnValueType at: [invocation _idxToArg: 0]];
@@ -876,7 +880,8 @@ static unsigned int encodeReturnValueType(const char *type) {
     // Additionally, encode pointer arguments pointees.
     NSUInteger numberOfArguments = [signature numberOfArguments];
     for (NSUInteger index = 2; index < numberOfArguments; index++) {
-        NSMethodType *arg = [signature _argInfo: index + 1];
+        // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+        struct { const char *type; } argInfo = { [signature getArgumentTypeAtIndex: (index + 1) - 1] }, *arg = &argInfo;
         const char *type = stripQualifiersAndComments(arg->type);
         // We're only interested in pointer types.
         if (type[0] != _C_PTR || isUnknownPointer(type)) {
@@ -899,7 +904,8 @@ static unsigned int encodeReturnValueType(const char *type) {
     NSMethodSignature *signature = [invocation methodSignature];
 
     // Decode the return value.
-    NSMethodType *returnValue = [signature _argInfo: 0];
+    // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+    struct { const char *type; } returnValueInfo = { [signature methodReturnType] }, *returnValue = &returnValueInfo;
     const char *returnValueType = stripQualifiersAndComments(returnValue->type);
     switch (returnValueType[0]) {
     case _C_VOID:
@@ -943,7 +949,8 @@ static unsigned int encodeReturnValueType(const char *type) {
     NSUInteger numberOfArguments = [signature numberOfArguments];
 
     for (NSUInteger index = 2; index < numberOfArguments; index++) {
-        NSMethodType *arg = [signature _argInfo: index + 1];
+        // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+        struct { const char *type; } argInfo = { [signature getArgumentTypeAtIndex: (index + 1) - 1] }, *arg = &argInfo;
         const char *type = stripQualifiersAndComments(arg->type);
         // We're only interested in pointer types.
         if (type[0] != _C_PTR || isUnknownPointer(type)) {

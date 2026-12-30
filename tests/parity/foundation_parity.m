@@ -445,6 +445,35 @@ static void misc(void) {
     NSCache *cache = [[NSCache new] autorelease]; [cache setObject:@"v" forKey:@"k"]; S("cache", [cache objectForKey:@"k"]);
 }
 
+// what Foundation adds to CoreFoundation's classes
+static void categories(void) {
+    NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                      [NSString stringWithFormat:@"pear-fnd-cat%d", [NSProcessInfo processInfo].processIdentifier]];
+    NSDictionary *d = @{@"a" : @[ @1, @"x" ], @"b" : @2.5};
+    I("dictWrite", [d writeToFile:path atomically:YES]);
+    S("dictFile", [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL]);
+    S("dictRead", [NSDictionary dictionaryWithContentsOfFile:path]);
+    S("dictReadURL", [NSDictionary dictionaryWithContentsOfURL:[NSURL fileURLWithPath:path]]);
+    S("dictInit", [[[NSDictionary alloc] initWithContentsOfFile:path] autorelease]);
+    NSMutableDictionary *md = [NSMutableDictionary dictionaryWithContentsOfFile:path];
+    md[@"c"] = @3;
+    I("dictMutable", md.count);
+    S("arrayFromDict", [NSArray arrayWithContentsOfFile:path]);
+    I("arrayWrite", [@[ @"q", @7 ] writeToURL:[NSURL fileURLWithPath:path] atomically:NO]);
+    S("arrayRead", [NSArray arrayWithContentsOfFile:path]);
+    S("arrayInit", [[[NSMutableArray alloc] initWithContentsOfURL:[NSURL fileURLWithPath:path]] autorelease]);
+    S("missing", [NSDictionary dictionaryWithContentsOfFile:@"/nonexistent/x"]);
+    [[NSFileManager defaultManager] removeItemAtPath:path error:NULL];
+    NSNumber *n = @300.75;
+    S("numberAccessors", ([NSString stringWithFormat:@"%d %d %d %u %lld %g %g %d", n.boolValue, n.charValue, n.shortValue,
+                           n.unsignedIntValue, n.longLongValue, n.floatValue, n.doubleValue, n.intValue]));
+    I("charsetCount", [(id)[NSCharacterSet characterSetWithCharactersInString:@"abca\U0001F600"] count]);
+    I("charsetRange", [(id)[NSCharacterSet characterSetWithRange:NSMakeRange('0', 10)] count]);
+    S("cstring", [[[NSString alloc] initWithCString:"abc"] autorelease]);
+    S("cstringLength", [[[NSString alloc] initWithCString:"abcdef" length:3] autorelease]);
+    S("null", [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:@[ [NSNull null] ]]]);
+}
+
 // where the classes of this process come from, so that a run that silently used Apple's is noticed
 static void origin(void) {
     Dl_info di;
@@ -459,6 +488,7 @@ int main(int argc, char **argv) {
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
         {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files},
         {"urls", urls}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
+        {"categories", categories},
     };
     for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {
         if (argc < 2) {

@@ -744,7 +744,8 @@ out:
     NSMutableArray<NSNumber *> *pointersAreNull = [NSMutableArray arrayWithCapacity: numberOfArguments - 2];
 
     for (NSUInteger index = 2; index < numberOfArguments; index++) {
-        NSMethodType *arg = [signature _argInfo: index + 1];
+        // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+        struct { const char *type; } argInfo = { [signature getArgumentTypeAtIndex: (index + 1) - 1] }, *arg = &argInfo;
         const char *type = stripQualifiersAndComments(arg->type);
         if (type[0] == _C_PTR) {
             if (isUnknownPointer(type)) {
@@ -807,7 +808,8 @@ out:
     NSArray<NSNumber *> *pointersAreNull = [self decodeObjectForKey: pointersAreNullKey];
 
     for (NSUInteger index = 2; index < numberOfArguments; index++) {
-        NSMethodType *arg = [signature _argInfo: index + 1];
+        // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+        struct { const char *type; } argInfo = { [signature getArgumentTypeAtIndex: (index + 1) - 1] }, *arg = &argInfo;
         const char *type = stripQualifiersAndComments(arg->type);
         if (type[0] == _C_PTR) {
             if (isUnknownPointer(type)) {
@@ -856,7 +858,8 @@ out:
 
     // Start by actually encoding the return value.
     NSMethodSignature *signature = [invocation methodSignature];
-    NSMethodType *returnValue = [signature _argInfo: 0];
+    // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+    struct { const char *type; } returnValueInfo = { [signature methodReturnType] }, *returnValue = &returnValueInfo;
     const char *returnValueType = stripQualifiersAndComments(returnValue->type);
     if (returnValueType[0] != _C_VOID) {
         [self encodeValueOfObjCType: returnValueType at: [invocation _idxToArg: 0]];
@@ -867,7 +870,8 @@ out:
     NSMutableArray<NSNumber *> *pointersAreNull = [NSMutableArray arrayWithCapacity: numberOfArguments - 2];
 
     for (NSUInteger index = 2; index < numberOfArguments; index++) {
-        NSMethodType *arg = [signature _argInfo: index + 1];
+        // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+        struct { const char *type; } argInfo = { [signature getArgumentTypeAtIndex: (index + 1) - 1] }, *arg = &argInfo;
         const char *type = stripQualifiersAndComments(arg->type);
         // We're only interested in pointer types.
         if (type[0] != _C_PTR || isUnknownPointer(type)) {
@@ -904,7 +908,8 @@ out:
     [invocation retainArguments];
     NSMethodSignature *signature = [invocation methodSignature];
 
-    NSMethodType *returnValue = [signature _argInfo: 0];
+    // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+    struct { const char *type; } returnValueInfo = { [signature methodReturnType] }, *returnValue = &returnValueInfo;
     const char *returnValueType = stripQualifiersAndComments(returnValue->type);
     switch (returnValueType[0]) {
     case _C_VOID:
@@ -948,7 +953,8 @@ out:
     NSArray<NSNumber *> *pointersAreNull = [self decodeObjectForKey: returnPointersAreNullKey];
     NSUInteger numberOfArguments = [signature numberOfArguments];
     for (NSUInteger index = 2; index < numberOfArguments; index++) {
-        NSMethodType *arg = [signature _argInfo: index + 1];
+        // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+        struct { const char *type; } argInfo = { [signature getArgumentTypeAtIndex: (index + 1) - 1] }, *arg = &argInfo;
         const char *type = stripQualifiersAndComments(arg->type);
         // We're only interested in pointer types.
         if (type[0] != _C_PTR || isUnknownPointer(type)) {

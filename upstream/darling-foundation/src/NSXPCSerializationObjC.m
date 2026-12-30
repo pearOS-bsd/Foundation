@@ -435,7 +435,8 @@ void _NSXPCSerializationAddInvocationArgumentsArray(
     _NSXPCSerializationStartArrayWrite(serializer);
 
     for (CFIndex index = isReply ? 1 : 2; index < [signature numberOfArguments]; index++) {
-        NSMethodType *arg = [signature _argInfo: index + 1];
+        // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+        struct { const char *type; } argInfo = { [signature getArgumentTypeAtIndex: (index + 1) - 1] }, *arg = &argInfo;
         // The public accessor, since an argument need not be contiguous in the invocation's frame.
         NSUInteger size;
         NSGetSizeAndAlignment(arg->type, &size, NULL);
@@ -474,7 +475,8 @@ void _NSXPCSerializationDecodeInvocationArgumentArray(
                                      "expected %lu",
                                      (unsigned long) numberOfArguments];
             }
-            NSMethodType *arg = [signature _argInfo: index + 1];
+            // Modified for pearOS: the type by the public accessor (CoreFoundation's records differ)
+            struct { const char *type; } argInfo = { [signature getArgumentTypeAtIndex: (index + 1) - 1] }, *arg = &argInfo;
             NSSet *classes = nil;
             if (index - (isReply ? 1 : 2) < [classesForArguments count]) {
                 classes = classesForArguments[index - (isReply ? 1 : 2)];
