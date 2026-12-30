@@ -91,6 +91,9 @@ def swift_overlay(out, sdk, incremental, combine):
     obj = os.path.join(out, "obj", "overlay-combine.swift.o" if combine else "overlay.swift.o")
     sources = sorted(os.path.join(OVERLAY, f) for f in os.listdir(OVERLAY)
                      if f.endswith(".swift") and (combine or not f.startswith(COMBINE)))
+    # Foundation newer than 5.3: declarations of swift-foundation and pearOS's own
+    for extra in (os.path.join(HERE, "upstream", "swift-foundation"), os.path.join(PORT, "swift")):
+        sources += sorted(os.path.join(extra, f) for f in os.listdir(extra) if f.endswith(".swift"))
     shims = os.path.join(OVERLAY, "shims")
     target = ["-arch", "x86_64", "-mmacosx-version-min=13.0"]
     if not (incremental and os.path.exists(obj) and os.path.getmtime(obj) > max(map(os.path.getmtime, sources))):

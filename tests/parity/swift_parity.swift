@@ -127,10 +127,41 @@ func system() {
     UserDefaults.standard.removeObject(forKey: "pearSwiftKey")
 }
 
+// API newer than the 5.3 overlay (ours/port/swift, upstream/swift-foundation)
+func modern() {
+    let date = Date(timeIntervalSince1970: 1_700_000_000.9996)
+    S("modern.iso", date.ISO8601Format())
+    S("modern.isoStyle", date.formatted(Date.ISO8601FormatStyle(dateSeparator: .omitted, dateTimeSeparator: .space,
+        timeSeparator: .omitted, timeZoneSeparator: .colon, includingFractionalSeconds: true,
+        timeZone: TimeZone(secondsFromGMT: -12600)!)))
+    S("modern.now", abs(Date.now.timeIntervalSinceNow) < 5)
+    let dir = URL(filePath: "/tmp/a b/", directoryHint: .inferFromPath)
+    S("modern.url", dir.absoluteString)
+    S("modern.urlFile", URL(filePath: "/tmp/x", directoryHint: .notDirectory).absoluteString)
+    S("modern.urlFound", URL(filePath: "/tmp", directoryHint: .checkFileSystem).absoluteString)
+    S("modern.path", dir.path(percentEncoded: false))
+    S("modern.pathEncoded", dir.path())
+    S("modern.stringData", "héllo".data(using: .utf8)?.count)
+    let code: Locale.LanguageCode = "EN"
+    S("modern.code", "\(code.identifier) \(code == Locale.LanguageCode("en")) \(Locale.LanguageCode.unidentified.identifier)")
+    S("modern.codeJSON", String(data: try! JSONEncoder().encode([code]), encoding: .utf8))
+    let chinese = Locale.Language(identifier: "zh-TW")
+    S("modern.language", "\(chinese.languageCode?.identifier ?? "-") \(chinese.script?.identifier ?? "-") \(chinese.region?.identifier ?? "-")")
+    let romanian = Locale.Language(identifier: "ro")
+    S("modern.likely", "\(romanian.script?.identifier ?? "-") \(romanian.region?.identifier ?? "-")")
+    S("modern.equivalent", chinese.isEquivalent(to: Locale.Language(identifier: "zh-Hant-TW")))
+    S("modern.maximal", Locale.Language(identifier: "ro").maximalIdentifier)
+    S("modern.localeLanguage", Locale(identifier: "ro_RO").language.languageCode?.identifier)
+    S("modern.localeMade", Locale(languageCode: "pt", languageRegion: "BR").identifier)
+    let name = "x", count = 3
+    S("modern.localized", String(localized: "Item \(name) 100% of \(count)"))
+    S("modern.localizedPlain", String(localized: "50% done"))
+}
+
 let sections: [String: () -> Void] = ["strings": strings, "bridging": bridging, "values": values, "coding": coding,
-                                      "system": system]
+                                      "system": system, "modern": modern]
 if CommandLine.arguments.count < 2 {
-    print(["strings", "bridging", "values", "coding", "system"].joined(separator: " "))
+    print(["strings", "bridging", "values", "coding", "system", "modern"].joined(separator: " "))
 } else {
     // where Foundation came from, on stderr as foundation_parity does
     let image = String(cString: class_getImageName(Bundle.self)!)

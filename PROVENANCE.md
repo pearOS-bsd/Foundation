@@ -28,3 +28,7 @@ Also changed (argument types of NSInvocation read through public accessors): `NS
 marked "Modified for pearOS": CoreFoundation imported instead of CoreGraphics; NSUInteger arguments converted (the headers
 compiled as this module's own give UInt); `String(_cocoaString:)` declared by its symbol name (SPI today); empty
 dictionaries bridged without the uninitialized-capacity initializer; `DataThunks.m` without `swift/Runtime/Config.h`.
+
+## upstream/swift-foundation
+swiftlang/swift-foundation, tag swift-6.3.3-RELEASE (Apache-2.0 with runtime library exception, LICENSE.md): a few
+declarations in `Components.swift`, changed as its header says.
