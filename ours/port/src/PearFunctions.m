@@ -201,3 +201,9 @@ void *_NSSoftLinkingGetFrameworkFunction(NSString *umbrella, NSString *name, con
 BOOL _NSFileSandboxingRequestRelatedItemExtension(NSURL *primary, NSURL *related) {
     return primary.isFileURL && related.isFileURL;
 }
+
+// the automatic grammar agreement attributes, which the AttributedString scopes name
+NSString *const NSInflectionAgreementArgumentAttributeName = @"NSInflectionAgreementArgument";
+NSString *const NSInflectionAgreementConceptAttributeName = @"NSInflectionAgreementConcept";
+NSString *const NSInflectionReferentConceptAttributeName = @"NSInflectionReferentConcept";
+NSString *const NSLocalizedNumberFormatAttributeName = @"NSLocalizedNumberFormat";

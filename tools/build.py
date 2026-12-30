@@ -14,6 +14,7 @@ Not for the image.
 import argparse
 import concurrent.futures
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -86,21 +87,59 @@ def private_headers(out, deps, sdk):
 COMBINE = ("CombineTypealiases.swift", "Publishers+", "Schedulers+")
 
 
+# the Swift half is built for the system it reports: AttributedString and the rope use that standard library
+SWIFT_TARGET = "x86_64-apple-macosx26.0"
+COLLECTIONS = os.path.join(HERE, "upstream", "swift-collections")
+FOUNDATION_SWIFT = os.path.join(HERE, "upstream", "swift-foundation")
+
+
+def swift_sources(folder):
+    return sorted(os.path.join(d, f) for d, _, files in os.walk(folder) for f in files if f.endswith(".swift"))
+
+
+def rope_module(out, sdk, incremental):
+    """swift-collections' rope and big string (the storage of AttributedString) as a module of their own, linked
+    into the framework.  Its two folders are one module here, so the import between them is dropped."""
+    obj = os.path.join(out, "obj", "rope.swift.o")
+    folder = os.path.join(out, "rope")
+    module = os.path.join(folder, "_RopeModule.swiftmodule")
+    sources = swift_sources(COLLECTIONS)
+    if incremental and os.path.exists(obj) and os.path.exists(module) and os.path.getmtime(obj) > max(map(os.path.getmtime, sources)):
+        return obj, folder
+    os.makedirs(folder, exist_ok=True)
+    copies = []
+    for n, source in enumerate(sources):
+        copy = os.path.join(folder, "%d-%s" % (n, os.path.basename(source)))
+        with open(source) as f, open(copy, "w") as g:
+            g.write(re.sub(r"(?m)^\s*import InternalCollectionsUtilities\b.*$", "", f.read()))
+        copies.append(copy)
+    r = subprocess.run(["xcrun", "swiftc", "-target", SWIFT_TARGET, "-sdk", sdk, "-O", "-wmo",
+                        "-enable-library-evolution", "-parse-as-library", "-swift-version", "5", "-suppress-warnings",
+                        "-module-name", "_RopeModule", "-module-cache-path", os.path.join(out, "modules"),
+                        "-emit-module", "-emit-module-path", module, "-emit-object", "-o", obj] + copies,
+                       capture_output=True, text=True)
+    if r.returncode:
+        sys.exit("swift-collections does not compile:\n" + "\n".join(
+            x for x in r.stderr.split("\n") if ": error:" in x)[:4000])
+    return obj, folder
+
+
 def swift_overlay(out, sdk, incremental, combine):
     """Objects of the Swift overlay and the flags that link them."""
     obj = os.path.join(out, "obj", "overlay-combine.swift.o" if combine else "overlay.swift.o")
     sources = sorted(os.path.join(OVERLAY, f) for f in os.listdir(OVERLAY)
                      if f.endswith(".swift") and (combine or not f.startswith(COMBINE)))
     # Foundation newer than 5.3: declarations of swift-foundation and pearOS's own
-    for extra in (os.path.join(HERE, "upstream", "swift-foundation"), os.path.join(PORT, "swift")):
-        sources += sorted(os.path.join(extra, f) for f in os.listdir(extra) if f.endswith(".swift"))
+    for extra in (FOUNDATION_SWIFT, os.path.join(PORT, "swift")):
+        sources += swift_sources(extra)
+    rope, ropedir = rope_module(out, sdk, incremental)
     shims = os.path.join(OVERLAY, "shims")
     target = ["-arch", "x86_64", "-mmacosx-version-min=13.0"]
     if not (incremental and os.path.exists(obj) and os.path.getmtime(obj) > max(map(os.path.getmtime, sources))):
-        cmd = ["xcrun", "swiftc", "-target", "x86_64-apple-macosx13.0", "-sdk", sdk, "-O", "-wmo",
+        cmd = ["xcrun", "swiftc", "-target", SWIFT_TARGET, "-sdk", sdk, "-O", "-wmo",
                "-enable-library-evolution", "-parse-as-library", "-swift-version", "5", "-suppress-warnings",
-               "-module-name", "Foundation", "-module-link-name", "swiftFoundation", "-autolink-force-load",
-               "-module-cache-path", os.path.join(out, "modules"), "-I", shims, "-c", "-o", obj]
+               "-module-name", "Foundation", "-package-name", "Foundation", "-module-link-name", "swiftFoundation", "-autolink-force-load",
+               "-module-cache-path", os.path.join(out, "modules"), "-I", shims, "-I", ropedir, "-c", "-o", obj]
         cmd += ["-D", "PEAR_COMBINE"] if combine else []
         r = subprocess.run(cmd + sources, capture_output=True, text=True)
         with open(os.path.join(out, "log", "overlay.swift.log"), "w") as f:
@@ -108,7 +147,7 @@ def swift_overlay(out, sdk, incremental, combine):
         if r.returncode:
             sys.exit("the Swift overlay does not compile:\n" + "\n".join(
                 x for x in r.stderr.split("\n") if ": error:" in x)[:4000])
-    objs = [obj]
+    objs = [obj, rope]
     for name in ("DataThunks.m", "BundleLookup.mm"):
         o = os.path.join(out, "obj", name + ".o")
         subprocess.check_call(["clang", "-c"] + target + ["-fno-objc-arc", "-fblocks", "-w", "-I", shims, os.path.join(OVERLAY, name),

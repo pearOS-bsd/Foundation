@@ -34,3 +34,25 @@ dictionaries bridged without the uninitialized-capacity initializer; `DataThunks
 ## upstream/swift-foundation
 swiftlang/swift-foundation, tag swift-6.3.3-RELEASE (Apache-2.0 with runtime library exception, LICENSE.md): a few
 declarations in `Components.swift`, changed as its header says.
+
+From the same swift-foundation tag, for AttributedString: the folder `AttributedString/` (of
+`Sources/FoundationEssentials`), `CodableWithConfiguration.swift`, `LockedState.swift` and `String/StringBlocks.swift`.
+Changes, marked "pearOS": the blocks under `FOUNDATION_FRAMEWORK` are compiled in `AttributeScope.swift`,
+`AttributedStringAttribute.swift`, `AttributedStringAttributeStorage.swift`, `Conversion.swift` and
+`FoundationAttributes.swift`; the private modules they import are replaced (`os`, `CollectionsInternal`,
+`Foundation_Private`, `ReflectionInternal`: see `ours/port/swift/Scopes.swift`); left out, because their value types
+are not open source: the Morphology, InflectionRule, AssumedFallbackInflection, InflectionAlternative,
+PresentationIntent and MarkdownSourcePosition attributes and the two initializers from a Markdown source position.
+
+## upstream/swift-collections
+| origin | tag, commit | licence |
+|---|---|---|
+| github.com/apple/swift-collections, `Sources/RopeModule` and `Sources/InternalCollectionsUtilities` | 1.1.6, c11818f (the version swift-foundation 6.3.3 pins) | Apache-2.0 with Runtime Library Exception (LICENSE.txt) |
+
+Unchanged.  `tools/build.py` compiles both folders as one module `_RopeModule` (it drops the import between them).
+
+## upstream/darling-foundation: more changes (marked in the sources)
+`NSNotification.m` (a subclass of NSNotification is allocated as itself), `NSLock.m` (`-[NSRecursiveLock isLocking]`),
+`NSAppleEventDescriptor.m` (`_flushAEDesc`), `NSXPCConnection.m` and `NSXPCConnection_Private.h` (the endpoint setter
+is `_setEndpoint:`), `NSXPCDecoder.h`/`NSXPCEncoder.h` (classes exported), `NSXPCDecoder.m`
+(`beginReadingFromXPCObject:`).
