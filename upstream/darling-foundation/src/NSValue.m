@@ -816,6 +816,21 @@ static uint8_t charHalfToAscii(uint8_t in)
 
 - (NSString *)description
 {
+    // Modified for pearOS: ranges and geometry print as their strings, as on macOS
+    const char *type = [self objCType];
+    const void *value = [self _value];
+    if (!strncmp(type, "{_NSRange=", 10))
+        return [@"NSRange: " stringByAppendingString:NSStringFromRange(*(const NSRange *)value)];
+    if (!strncmp(type, "{CGPoint=", 9))
+        return [@"NSPoint: " stringByAppendingString:NSStringFromPoint(*(const NSPoint *)value)];
+    if (!strncmp(type, "{CGSize=", 8))
+        return [@"NSSize: " stringByAppendingString:NSStringFromSize(*(const NSSize *)value)];
+    if (!strncmp(type, "{CGRect=", 8))
+        return [@"NSRect: " stringByAppendingString:NSStringFromRect(*(const NSRect *)value)];
+    if (!strncmp(type, "{NSEdgeInsets=", 14)) {
+        const NSEdgeInsets *e = value;
+        return [NSString stringWithFormat:@"NSEdgeInsets: {%.17g, %.17g, %.17g, %.17g}", e->top, e->left, e->bottom, e->right];
+    }
     NSInteger size = typeInfo->size;
     char buf[size * 3];
     char *bufPtr = buf;

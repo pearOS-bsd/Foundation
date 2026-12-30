@@ -54,3 +54,17 @@ void CFCharacterSetFast(CFMutableCharacterSetRef set) {}
     class_setVersion(self, (int)version);
 }
 @end
+
+// -description of a collection asks each string for its property list form: bare when it is only ASCII letters and
+// digits, else quoted and escaped (observed on macOS 26)
+@implementation NSString (PearStringRepresentation)
+- (NSString *)_stringRepresentation {
+    NSUInteger length = self.length;
+    for (NSUInteger i = 0; i < length; i++) {
+        unichar c = [self characterAtIndex:i];
+        if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')))
+            return [self quotedStringRepresentation];
+    }
+    return length ? self : @"\"\"";
+}
+@end

@@ -210,6 +210,12 @@ static id *_growPathComponentBuf(id *buf, id *stackBuf, NSUInteger count, NSUInt
 
     NSUInteger len1 = [self length];
     NSUInteger len2 = [ext length];
+    // Modified for pearOS: as macOS, trailing slashes are dropped first; "" and "/" cannot take an extension
+    while (len1 > 0 && [self characterAtIndex:len1 - 1] == '/') len1--;
+    if (len1 == 0) {
+        NSLog(@"*** -[%@ stringByAppendingPathExtension:]: cannot append extension '%@' to path '%@'", [self class], ext, self);
+        return nil;
+    }
     if (len1 > SIZE_MAX - 1 || len1 + 1 > SIZE_MAX - len2)
     {
         [NSException raise:NSMallocException format:@"Path too long"];

@@ -97,6 +97,9 @@ static NSString * const NSFlagsKey = @"NSFlags";
 
 - (NSString *)_modifierString
 {
+    // Modified for pearOS: without options macOS writes no brackets
+    if (!(_flags & (NSCaseInsensitivePredicateOption | NSDiacriticInsensitivePredicateOption |
+                    NSNormalizedPredicateOption | NSLocaleSensitivePredicateOption))) return @"";
     NSMutableString *modifierString = [NSMutableString stringWithString:@"["];
     
     if (_flags & NSCaseInsensitivePredicateOption) {

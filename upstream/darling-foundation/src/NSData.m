@@ -627,36 +627,20 @@ OBJC_PROTOCOL_IMPL_POP
 
 - (NSString *)description
 {
+    // Modified for pearOS: the text of macOS ({length = N, bytes = 0x...}; long data shows both ends in words)
     NSUInteger length = [self length];
-    if (length == 0)
-    {
-        return @"<>";
-    }
-    if (length > (SIZE_MAX - 2) / 3)
-    {
-        return nil;
-    }
     const uint8_t *bytes = (const uint8_t *)[self bytes];
-    static const char hex[] = "0123456789abcdef";
-    NSUInteger strIdx = 0;
-    char *buffer = malloc(1 + 2 * length + ((length - 1) / 4) + 1);
-    if (buffer == NULL)
-    {
-        return nil;
-    }
-    buffer[strIdx++] = '<';
-    for (NSUInteger idx = 0; idx < length; idx++)
-    {
-        uint8_t b = bytes[idx];
-        buffer[strIdx++] = hex[b >> 4];
-        buffer[strIdx++] = hex[b & 0x0f];
-        if (idx % 4 == 3 && idx < length - 1)
-        {
-            buffer[strIdx++] = ' ';
+    NSMutableString *text = [NSMutableString stringWithFormat:@"{length = %lu, bytes = 0x", (unsigned long)length];
+    for (NSUInteger i = 0; i < length; i++) {
+        if (length > 24 && i == 16) {
+            [text appendString:@"... "];
+            i = length - 8;
         }
+        [text appendFormat:@"%02x", bytes[i]];
+        if (length > 24 && (i < 16 ? i % 4 == 3 : (i - (length - 8)) % 4 == 3)) [text appendString:@" "];
     }
-    buffer[strIdx++] = '>';
-    return [[[NSString alloc] initWithBytesNoCopy:buffer length:strIdx encoding:NSASCIIStringEncoding freeWhenDone:YES] autorelease];
+    [text appendString:@"}"];
+    return text;
 }
 
 - (void)getBytes:(void *)buffer length:(NSUInteger)length
