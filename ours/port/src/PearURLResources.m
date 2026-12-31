@@ -1,6 +1,8 @@
 // pearOS: the file system resource values of NSURL (CoreFoundation's CFURL resource calls ask these methods)
 #import <Foundation/Foundation.h>
 #include <sys/stat.h>
+#include <sys/mount.h>
+#include <sys/attr.h>
 #include <unistd.h>
 #include <dlfcn.h>
 
@@ -19,11 +21,32 @@ static BOOL isPackage(NSString *path, BOOL directory) {
     return directory && [extensions containsObject:path.pathExtension];
 }
 
+// the mount point of the volume a path is on; macOS shows the data volume, which it joins to the system one, as "/"
+static NSString *volumePath(NSString *path) {
+    struct statfs fs;
+    if (statfs(path.fileSystemRepresentation, &fs) != 0) return nil;
+    if (!strcmp(fs.f_mntonname, "/System/Volumes/Data")) return @"/";
+    return [[NSFileManager defaultManager] stringWithFileSystemRepresentation:fs.f_mntonname length:strlen(fs.f_mntonname)];
+}
+
+static NSString *volumeName(NSString *mount) {
+    struct attrlist wanted = {.bitmapcount = ATTR_BIT_MAP_COUNT, .volattr = ATTR_VOL_INFO | ATTR_VOL_NAME};
+    struct { uint32_t length; attrreference_t name; char text[1024]; } __attribute__((packed)) answer;
+    if (getattrlist(mount.fileSystemRepresentation, &wanted, &answer, sizeof answer, 0) != 0) return nil;
+    return [NSString stringWithUTF8String:(char *)&answer.name + answer.name.attr_dataoffset];
+}
+
 // the value of one key, or nil when the file has none
 static id value(NSURL *url, NSString *key, const struct stat *s) {
     NSString *path = url.path;
     BOOL directory = S_ISDIR(s->st_mode), link = S_ISLNK(s->st_mode), package = isPackage(path, directory);
     if ([key isEqualToString:NSURLNameKey]) return path.lastPathComponent;
+    if ([key isEqualToString:NSURLVolumeURLKey] || [key isEqualToString:NSURLVolumeNameKey]) {
+        NSString *mount = volumePath(path);
+        if (!mount) return nil;
+        if ([key isEqualToString:NSURLVolumeNameKey]) return volumeName(mount);
+        return [NSURL fileURLWithPath:mount isDirectory:YES];
+    }
     if ([key isEqualToString:NSURLLocalizedNameKey]) return [[NSFileManager defaultManager] displayNameAtPath:path];
     if ([key isEqualToString:NSURLPathKey]) return path;
     if ([key isEqualToString:NSURLIsDirectoryKey]) return @(directory);

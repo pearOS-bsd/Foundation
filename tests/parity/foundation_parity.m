@@ -331,6 +331,13 @@ static void serialization(void) {
 }
 
 static void files(void) {
+    for (NSString *p in @[ @"/", @"/tmp", @"/System/Applications", NSHomeDirectory(), @"/dev/null" ]) {
+        id volume = nil, name = nil;
+        NSURL *url = [NSURL fileURLWithPath:p];
+        BOOL ok = [url getResourceValue:&volume forKey:NSURLVolumeURLKey error:nil];
+        [url getResourceValue:&name forKey:NSURLVolumeNameKey error:nil];
+        line(@"volume", [NSString stringWithFormat:@"%d %@ %@", ok, [volume absoluteString], name]);
+    }
     NSFileManager *fm = [NSFileManager defaultManager];
     NSString *d = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"pear-fnd-%d", getpid()]];
     I("mkdir", [fm createDirectoryAtPath:[d stringByAppendingPathComponent:@"sub"] withIntermediateDirectories:YES attributes:nil error:NULL]);
