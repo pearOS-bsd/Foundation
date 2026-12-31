@@ -330,7 +330,28 @@ static void serialization(void) {
     I("compressed", z.length > 0 && z.length < 20);
 }
 
+// a note posted from -dealloc: nothing may keep it after the post, the object is gone
+static int dyingPosts;
+@interface PearDying : NSObject
+@end
+@implementation PearDying
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"PearDying" object:self];
+    [super dealloc];
+}
+@end
+
 static void files(void) {
+    id token = [[NSNotificationCenter defaultCenter] addObserverForName:@"PearDying" object:nil queue:nil
+                                                            usingBlock:^(NSNotification *n) { dyingPosts++; }];
+    for (int round = 0; round < 50; round++) {
+        NSAutoreleasePool *pool = [NSAutoreleasePool new];
+        [[NSNotificationCenter defaultCenter] postNotificationName:@"PearDying" object:nil];
+        [[PearDying new] release];
+        [pool drain];
+    }
+    [[NSNotificationCenter defaultCenter] removeObserver:token];
+    line(@"posted-dying", [NSString stringWithFormat:@"%d", dyingPosts]);
     for (NSString *p in @[ @"/", @"/tmp", @"/System/Applications", NSHomeDirectory(), @"/dev/null" ]) {
         id volume = nil, name = nil;
         NSURL *url = [NSURL fileURLWithPath:p];

@@ -130,23 +130,25 @@ static NSString * const NSUserInfoKey = @"NS.userinfo";
 @implementation NSConcreteNotification
 
 static OSSpinLock notificationPoolLock = OS_SPINLOCK_INIT;
-static NSMutableSet *notificationPool = nil;
+static NSMutableArray *notificationPool = nil;
 
 + (id)newTempNotificationWithName:(NSString *)name object:(id)anObject userInfo:(NSDictionary *)aUserInfo
 {
     static __CFOnceToken once = 0L;
     CF_ONCE_BEGIN(once)
-        notificationPool = [[NSMutableSet alloc] init];
+        // an array, not a set: -[NSSet anyObject] of CoreFoundation makes a snapshot that keeps the members until the
+        // autorelease pool is drained, so a note posted from a -dealloc would outlive its object
+        notificationPool = [[NSMutableArray alloc] init];
     CF_ONCE_END(once);
     OSSpinLockLock(&notificationPoolLock);
-    NSConcreteNotification *notif = [[notificationPool anyObject] retain];
+    NSConcreteNotification *notif = [[notificationPool lastObject] retain];
     if (notif == nil) 
     {
         notif = [[NSConcreteNotification alloc] initWithName:name object:anObject userInfo:aUserInfo];
     }
     else
     {
-        [notificationPool removeObject:notif];
+        [notificationPool removeLastObject];
         notif->name = [name copy];
         notif->object = [anObject retain];
         notif->userInfo = [aUserInfo retain];
