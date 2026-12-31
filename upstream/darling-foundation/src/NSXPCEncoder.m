@@ -103,6 +103,29 @@ static Class _XPCObjectClass = nil;
     _NSXPCSerializationSetWriteVersion(&_serializer, version);
 }
 
+// pearOS: macOS's way to encode objects without a connection, as BaseBoard's BSXPC coder does: beginEncoding opens
+// the top level dictionary, finishEncoding gives {"root": bplist17 data, "ool": out-of-line objects if any}.
+- (void) beginEncoding {
+    _NSXPCSerializationSetWriteVersion(&_serializer, '7');
+    _NSXPCSerializationStartDictionaryWrite(&_serializer);
+}
+
+- (xpc_object_t) _newRootXPCObject {
+    _NSXPCSerializationEndDictionaryWrite(&_serializer);
+    xpc_object_t root = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_object_t data = _NSXPCSerializationCreateWriteData(&_serializer);
+    xpc_dictionary_set_value(root, "root", data);
+    xpc_release(data);
+    if (_oolObjects != NULL) {
+        xpc_dictionary_set_value(root, "ool", _oolObjects);
+    }
+    return root;
+}
+
+- (xpc_object_t) finishEncoding {
+    return [(id) [self _newRootXPCObject] autorelease];
+}
+
 - (BOOL) allowsKeyedCoding {
     return YES;
 }

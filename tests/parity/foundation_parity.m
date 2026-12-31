@@ -5,6 +5,7 @@
 #import <Foundation/Foundation.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <dlfcn.h>
+#include <xpc/xpc.h>
 
 static const char *section;
 
@@ -555,6 +556,28 @@ static void orthography(void) {
     line(@"empty", @(scriptIndex(texts[0], 0, NULL)));
 }
 
+// NSXPCEncoder used without a connection: the bytes BaseBoard sends
+static void xpccoder(void) {
+    NSArray *values = @[ @"abc", @[ @1, @2 ], @{@"k" : @"v"}, [NSData dataWithBytes:"xyz" length:3], @3.5, @YES ];
+    for (id value in @[ values, @[] ]) {
+        id coder = [[NSClassFromString(@"NSXPCEncoder") alloc] init];
+        [coder performSelector:NSSelectorFromString(@"beginEncoding")];
+        NSUInteger i = 0;
+        for (id v in value)
+            [coder encodeObject:v forKey:[NSString stringWithFormat:@"key%lu", i++]];
+        if (i) {
+            [coder encodeBool:YES forKey:@"b"];
+            [coder encodeInt64:1234567 forKey:@"q"];
+            [coder encodeDouble:2.25 forKey:@"d"];
+        }
+        xpc_object_t root = (xpc_object_t)[coder performSelector:NSSelectorFromString(@"finishEncoding")];
+        size_t length = 0;
+        const uint8_t *bytes = xpc_dictionary_get_data(root, "root", &length);
+        line(@"root", [NSData dataWithBytes:bytes length:length]);
+        line(@"ool", @(xpc_dictionary_get_value(root, "ool") != NULL));
+    }
+}
+
 // where the classes of this process come from, so that a run that silently used Apple's is noticed
 static void origin(void) {
     Dl_info di;
@@ -569,7 +592,7 @@ int main(int argc, char **argv) {
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
         {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
-        {"categories", categories}, {"orthography", orthography},
+        {"categories", categories}, {"orthography", orthography}, {"xpccoder", xpccoder},
     };
     for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {
         if (argc < 2) {
