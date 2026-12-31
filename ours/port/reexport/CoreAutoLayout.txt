@@ -36,3 +36,4 @@ _OBJC_METACLASS_$_NSLayoutYAxisAnchor
 _OBJC_METACLASS_$_NSStackInContainerRule
 _OBJC_METACLASS_$_NSStackLayoutRule
 _OBJC_METACLASS_$_NSVisualFormatLayoutRule
+__NSDictionaryOfVariableBindings

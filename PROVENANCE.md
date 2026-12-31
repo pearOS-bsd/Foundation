@@ -57,3 +57,11 @@ Unchanged.  `tools/build.py` compiles both folders as one module `_RopeModule` (
 `NSAppleEventDescriptor.m` (`_flushAEDesc`), `NSXPCConnection.m` and `NSXPCConnection_Private.h` (the endpoint setter
 is `_setEndpoint:`), `NSXPCDecoder.h`/`NSXPCEncoder.h` (classes exported), `NSXPCDecoder.m`
 (`beginReadingFromXPCObject:`).
+
+## upstream/swift-foundation: sort comparators and notification messages
+Same tag (swift-6.3.3-RELEASE): `Sort/` holds `SortComparator.swift` (of `Sources/FoundationEssentials`),
+`SortDescriptor.swift`, `KeyPathComparator.swift` and `String+SortComparator.swift` (of
+`Sources/FoundationInternationalization/String`); `NotificationCenter/` holds `MainActorMessage.swift`,
+`AsyncMessage.swift`, `NotificationCenterMessage.swift` and `ActorQueueManager.swift`.  Changes, marked "pearOS": the
+blocks under `FOUNDATION_FRAMEWORK` are compiled, the private modules are left out and `os_log` / `Logger` calls are
+`NSLog`.  What they take from Foundation's private side is in `ours/port/swift/Notifications.swift`.

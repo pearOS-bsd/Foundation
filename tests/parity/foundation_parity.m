@@ -508,6 +508,53 @@ static void categories(void) {
     S("null", [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:@[ [NSNull null] ]]]);
 }
 
+// the orthography functions AppKit's spelling takes (not in the SDK)
+static void orthography(void) {
+    id (*scriptFor)(uint32_t) = dlsym(RTLD_DEFAULT, "NSOrthographyDominantScriptForFlags");
+    id (*languageFor)(uint32_t) = dlsym(RTLD_DEFAULT, "NSOrthographyDominantLanguageForFlags");
+    uint32_t (*flagsFor)(id, id) = dlsym(RTLD_DEFAULT, "NSOrthographyFlagsForDominantScriptAndLanguageMap");
+    void (*indexes)(uint32_t, NSUInteger *, NSUInteger *, NSUInteger *, NSUInteger *, NSUInteger *, NSUInteger *) =
+        dlsym(RTLD_DEFAULT, "NSOrthographyGetScriptAndOrthographyIndexesForFlags");
+    NSUInteger (*scriptIndex)(const unichar *, NSUInteger, NSUInteger *) =
+        dlsym(RTLD_DEFAULT, "NSOrthographyScriptIndexForCharacters");
+    NSMutableString *scripts = [NSMutableString string];
+    for (uint32_t i = 0; i < 32; i++)
+        [scripts appendFormat:@"%@=%@ ", scriptFor(i << 27), languageFor(i << 27)];
+    line(@"scripts", scripts);
+    NSArray *maps = @[ @[ @"Latn", @{@"Latn" : @[ @"en" ]} ], @[ @"Latn", @{@"Latn" : @[ @"fr" ], @"Cyrl" : @[ @"ru" ]} ],
+                       @[ @"Cyrl", @{@"Cyrl" : @[ @"uk" ]} ], @[ @"Arab", @{@"Arab" : @[ @"fa" ], @"Latn" : @[ @"de" ]} ],
+                       @[ @"Deva", @{@"Deva" : @[ @"mr" ]} ], @[ @"Jpan", @{@"Jpan" : @[ @"ja" ], @"Latn" : @[ @"en" ]} ],
+                       @[ @"Latn", @{@"Latn" : @[ @"en", @"de" ]} ], @[ @"Latn", @{@"Grek" : @[ @"el" ]} ],
+                       @[ @"Latn", @{@"Grek" : @[ @"en" ]} ], @[ @"Latn", @{@"Grek" : @[ @"el" ], @"Hebr" : @[ @"he" ]} ],
+                       @[ @"Hans", @{@"Hans" : @[ @"zh-Hans" ]} ], @[ @"Hans", @{@"Hans" : @[ @"en" ]} ],
+                       @[ @"Zyyy", @{} ], @[ @"Latn", @{} ], @[ @"Cyrl", @{} ], @[ @"Xxxx", @{} ],
+                       @[ @"Latn", @{@"Latn" : @[ @"xx" ]} ], @[ @"Latn", @{@"Latn" : @[ @"und" ]} ] ];
+    for (NSArray *m in maps) {
+        uint32_t flags = flagsFor(m[0], m[1]);
+        NSUInteger v[6] = {99, 99, 99, 99, 99, 99};
+        indexes(flags, v, v + 1, v + 2, v + 3, v + 4, v + 5);
+        line(m[0], [NSString stringWithFormat:@"%x %lu %lu %lu %lu %lu %lu %@ %@", flags, v[0], v[1], v[2], v[3], v[4],
+                                              v[5], scriptFor(flags), languageFor(flags)]);
+    }
+    unsigned long hash = 0;
+    for (uint32_t c = 0; c < 0x10000; c++) {
+        unichar u = (unichar)c;
+        hash = hash * 31 + scriptIndex(&u, 1, NULL);
+    }
+    line(@"every character", @(hash));
+    unichar texts[][4] = {{'a', 'b', ' ', '1'}, {'a', 0x431, 0x5d0, ' '}, {' ', '1', '.', 0x301}, {0xd840, 0xdc00, 'a', 'a'},
+                          {0xd83d, 0xde00, 0xd840, ' '}};
+    for (int i = 0; i < 5; i++) {
+        NSUInteger counts[32] = {0}, dominant = scriptIndex(texts[i], 4, counts);
+        NSMutableString *text = [NSMutableString stringWithFormat:@"%lu", dominant];
+        for (int j = 0; j < 32; j++)
+            if (counts[j])
+                [text appendFormat:@" %d:%lu", j, counts[j]];
+        line(@"text", text);
+    }
+    line(@"empty", @(scriptIndex(texts[0], 0, NULL)));
+}
+
 // where the classes of this process come from, so that a run that silently used Apple's is noticed
 static void origin(void) {
     Dl_info di;
@@ -522,7 +569,7 @@ int main(int argc, char **argv) {
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
         {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
-        {"categories", categories},
+        {"categories", categories}, {"orthography", orthography},
     };
     for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {
         if (argc < 2) {
