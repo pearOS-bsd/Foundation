@@ -295,14 +295,22 @@ static id defaultRedColor;
 @end
 
 // automatic termination (AppKit asks): macOS offers it to applications that say so in their Info.plist
+// As macOS 26.7.2: support is switched on by AppKit (_enableAutomaticTerminationSupport) unless the defaults or the
+// installer's environment say no; a process may be ended when it is on and nothing disables it.
+extern long _NSAutomaticTerminationDisabled;
+static BOOL pearAutomaticTermination;
+
 @implementation NSProcessInfo (PearTermination)
-- (BOOL)_supportsAutomaticTermination {
-    return [[[NSBundle mainBundle] objectForInfoDictionaryKey:@"NSSupportsAutomaticTermination"] boolValue];
-}
+- (BOOL)_supportsAutomaticTermination { return pearAutomaticTermination; }
+- (BOOL)_isAutoQuittable { return pearAutomaticTermination && _NSAutomaticTerminationDisabled <= 0; }
 - (BOOL)_shouldDisableRelaunchOnLoginDueToAutomaticTermination { return NO; }
 - (void)disableAutomaticTermination { [self disableAutomaticTermination:@""]; }
 - (void)enableAutomaticTermination { [self enableAutomaticTermination:@""]; }
-- (void)_enableAutomaticTerminationSupport { self.automaticTerminationSupportEnabled = YES; }
+- (void)_enableAutomaticTerminationSupport {
+    if (![[NSUserDefaults standardUserDefaults] boolForKey:@"NSDisableAutomaticTermination"] &&
+        !getenv("__OSINSTALL_ENVIRONMENT"))
+        pearAutomaticTermination = YES;
+}
 // nothing here ends a process by itself, so there is no relaunch state to report changes of
 - (void)_setShouldRelaunchDueToAutomaticTerminationStateChangedHandler:(void (^)(void))handler {}
 - (void)_reactivateActivity:(id)activity {}

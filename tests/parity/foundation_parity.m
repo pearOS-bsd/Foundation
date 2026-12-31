@@ -295,6 +295,19 @@ static void predicates(void) {
 }
 
 static void serialization(void) {
+    {
+        NSString *description = nil;
+        NSPropertyListFormat format = 0;
+        NSData *old = [NSPropertyListSerialization dataFromPropertyList:@{@"a" : @[ @1, @"b" ]}
+                                                                 format:NSPropertyListBinaryFormat_v1_0
+                                                       errorDescription:&description];
+        id back = [NSPropertyListSerialization propertyListFromData:old
+                                                   mutabilityOption:NSPropertyListMutableContainers
+                                                             format:&format
+                                                   errorDescription:&description];
+        line(@"old", [NSString stringWithFormat:@"%@ %d %d %@", back, (int)format, description != nil,
+                                               @([[back objectForKey:@"a"] isKindOfClass:[NSMutableArray class]])]);
+    }
     NSDictionary *o = @{ @"b" : @YES, @"i" : @3, @"d" : @1.5, @"s" : @"ü\"/\n", @"a" : @[ @1, [NSNull null] ] };
     NSData *j = [NSJSONSerialization dataWithJSONObject:o options:NSJSONWritingSortedKeys error:NULL];
     S("json", [[[NSString alloc] initWithData:j encoding:NSUTF8StringEncoding] autorelease]);
@@ -446,6 +459,19 @@ static void concurrency(void) {
 }
 
 static void misc(void) {
+    {
+        NSProcessInfo *info = [NSProcessInfo processInfo];
+        BOOL (*ask)(id, SEL) = (void *)[info methodForSelector:NSSelectorFromString(@"_isAutoQuittable")];
+        NSMutableString *states = [NSMutableString string];
+        [states appendFormat:@"%d", ask(info, NSSelectorFromString(@"_isAutoQuittable"))];
+        [info performSelector:NSSelectorFromString(@"_enableAutomaticTerminationSupport")];
+        [states appendFormat:@"%d", ask(info, NSSelectorFromString(@"_isAutoQuittable"))];
+        [info disableAutomaticTermination:@"a"];
+        [states appendFormat:@"%d", ask(info, NSSelectorFromString(@"_isAutoQuittable"))];
+        [info enableAutomaticTermination:@"a"];
+        [states appendFormat:@"%d", ask(info, NSSelectorFromString(@"_isAutoQuittable"))];
+        line(@"autoquit", states);
+    }
     NSScanner *s = [NSScanner scannerWithString:@"  12 apples, 3.5 0x1F end"];
     int i = 0; float f = 0; unsigned h = 0; NSString *w = nil;
     [s scanInt:&i]; [s scanUpToString:@"," intoString:&w]; [s scanString:@"," intoString:NULL]; [s scanFloat:&f]; [s scanHexInt:&h];

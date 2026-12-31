@@ -75,3 +75,28 @@ void CFCharacterSetFast(CFMutableCharacterSetRef set) {}
 @end
 @implementation _NSExtensionContextVendor
 @end
+
+// The property list methods of before 10.6, which AppKit still calls: the error comes back as a description that the
+// caller owns.
+@implementation NSPropertyListSerialization (PearDeprecated)
++ (id)propertyListFromData:(NSData *)data
+          mutabilityOption:(NSPropertyListMutabilityOptions)option
+                    format:(NSPropertyListFormat *)format
+          errorDescription:(NSString **)description {
+    NSError *error = nil;
+    id plist = [self propertyListWithData:data options:option format:format error:&error];
+    if (description)
+        *description = plist ? nil : [[[error userInfo] objectForKey:@"NSDebugDescription"] copy];
+    return plist;
+}
+
++ (NSData *)dataFromPropertyList:(id)plist
+                          format:(NSPropertyListFormat)format
+                errorDescription:(NSString **)description {
+    NSError *error = nil;
+    NSData *data = [self dataWithPropertyList:plist format:format options:0 error:&error];
+    if (description)
+        *description = data ? nil : [[[error userInfo] objectForKey:@"NSDebugDescription"] copy];
+    return data;
+}
+@end

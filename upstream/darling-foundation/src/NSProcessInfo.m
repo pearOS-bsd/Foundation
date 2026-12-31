@@ -517,13 +517,20 @@ static BOOL _automaticTerminationSupportEnabled;
     _automaticTerminationSupportEnabled = enabled;
 }
 
+// pearOS: macOS keeps a count of the reasons against automatic termination, and AppKit asks whether the process may
+// be ended: support enabled and nothing against it.
+__attribute__((visibility("hidden"))) long _NSAutomaticTerminationDisabled;
+
 - (void)disableAutomaticTermination: (NSString *) reason
 {
+    __sync_add_and_fetch(&_NSAutomaticTerminationDisabled, 1);
 }
 
 - (void)enableAutomaticTermination: (NSString *) reason
 {
+    __sync_sub_and_fetch(&_NSAutomaticTerminationDisabled, 1);
 }
+
 
 @end
 
