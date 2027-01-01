@@ -9,6 +9,9 @@
 #include "CFOnce.h"
 #import <Foundation/NSData.h>
 #import <Foundation/NSData_Private.h>
+#import <Foundation/NSXPCConnection.h> // pearOS
+#include <xpc/xpc.h>
+// pearOS
 
 #import <Foundation/NSError.h>
 #import <Foundation/NSException.h>
@@ -1130,7 +1133,13 @@ OBJC_PROTOCOL_IMPL_PUSH
     NSUInteger length = 0;
     const void *bytes = NULL;
 
-    if ([coder allowsKeyedCoding])
+    // pearOS: as macOS 26.7.2, NSXPCCoder sends more than 65525 bytes out of line
+    if ([coder isKindOfClass:[NSXPCCoder class]] && [coder containsValueForKey:@"NS.xpcdata"])
+    {
+        xpc_object_t data = [(NSXPCCoder *)coder decodeXPCObjectOfType:XPC_TYPE_DATA forKey:@"NS.xpcdata"];
+        self = [self initWithBytes:data ? xpc_data_get_bytes_ptr(data) : NULL length:data ? xpc_data_get_length(data) : 0];
+    }
+    else if ([coder allowsKeyedCoding])
     {
         if ([coder isKindOfClass:[NSKeyedUnarchiver class]] || [coder containsValueForKey:@"NS.data"])
         {
@@ -1153,7 +1162,13 @@ OBJC_PROTOCOL_IMPL_PUSH
 
 - (void)encodeWithCoder:(NSCoder *)aCoder
 {
-    if ([aCoder allowsKeyedCoding])
+    if ([aCoder isKindOfClass:[NSXPCCoder class]] && [self length] > 65525)
+    {
+        xpc_object_t data = xpc_data_create([self bytes], [self length]);
+        [(NSXPCCoder *)aCoder encodeXPCObject:data forKey:@"NS.xpcdata"];
+        xpc_release(data);
+    }
+    else if ([aCoder allowsKeyedCoding])
     {
         if ([aCoder isKindOfClass:[NSKeyedArchiver class]])
         {
