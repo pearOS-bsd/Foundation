@@ -1155,13 +1155,86 @@ static void origin(void) {
     fprintf(stderr, "foundation %s\n", di.dli_fname);
 }
 
+static NSString *md(NSString *s, NSAttributedStringMarkdownParsingOptions *o) {
+    NSError *e = nil;
+    NSAttributedString *a = [[[NSAttributedString alloc] initWithMarkdownString:s options:o baseURL:nil error:&e] autorelease];
+    return a ? [NSString stringWithFormat:@"%s %@", class_getName(a.class), a] : [NSString stringWithFormat:@"error %@ %ld", e.domain, (long)e.code];
+}
+static void dump(NSString *source, NSInteger syntax, BOOL extended, BOOL positions) {
+    static int count;
+    NSAttributedStringMarkdownParsingOptions *o = [[NSAttributedStringMarkdownParsingOptions new] autorelease];
+    o.interpretedSyntax = syntax;
+    o.allowsExtendedAttributes = extended;
+    o.appliesSourcePositionAttributes = positions;
+    NSError *e = nil;
+    NSAttributedString *a = [[[NSAttributedString alloc] initWithMarkdownString:source options:o baseURL:[NSURL URLWithString:@"https://h.example/d/"] error:&e] autorelease];
+    NSMutableString *out = [NSMutableString stringWithFormat:@"[%@] %ld%d%d", source, (long)syntax, extended, positions];
+    if (!a) {
+        [out appendFormat:@" error %@ %ld", e.domain, (long)e.code];
+    } else {
+        [out appendFormat:@" %s", class_getName(a.class)];
+        [a enumerateAttributesInRange:NSMakeRange(0, a.length) options:0 usingBlock:^(NSDictionary *d, NSRange r, BOOL *stop) {
+            [out appendFormat:@" ; '%@'", [a.string substringWithRange:r]];
+            for (NSString *k in [d.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+                id v = [d objectForKey:k];
+                if ([v isKindOfClass:[NSMorphology class]]) {
+                    v = [NSString stringWithFormat:@"morphology %ld %ld", (long)[v number], (long)[v partOfSpeech]];
+                }
+                [out appendFormat:@" %@=%@", k, v];
+            }
+        }];
+    }
+    line([NSString stringWithFormat:@"%03d", count++], [[out stringByReplacingOccurrencesOfString:@"\r" withString:@"\\r"] stringByReplacingOccurrencesOfString:@"\n" withString:@"\\n"]);
+}
+
+static void markdown(void) {
+    @autoreleasepool {
+        NSArray *c = @[@"", @"plain", @"a *b* **c** ***d*** ~~e~~ `f` g", @"[link](rel/x \"T\") and <https://a.example> www.b.example ![img alt](i.png \"t\")",
+          @"# H1\n\n## H2 *x*\n\npara one\ncontinued\n\npara two  \nhard\\\nbreak", @"- a\n- b\n  - c\n\n3. d\n4) e", @"> q\n> > r\n\n---\n\n```swift x\nlet a = 1\n```\n\n    ind\n",
+          @"|h1|h2|h3|\n|:--|:-:|--:|\n|a|*b*|c|\n|d||f|\n", @"a <br> <b>x</b>\n\n<div>\nblock\n</div>\n", @"- [ ] task\n- [x] done\n\n- loose\n\n- list", @"line  \nnext\nsoft &amp; \\* ent",
+          @"^[text](rainbow: 'extreme', n: 2)", @"^[they](inflect: true) ^[x](languageIdentifier: 'fr')", @"^[a](", @"[unclosed](", @"term[^1]\n\n[^1]: foot\n", @"1. one\n\n   more\n\n2. two", @"**bold _both_** *a **b** c*", @"![](e.png)x", @"[**b** c](u)"];
+        for (NSString *s in c) { dump(s, 0, NO, NO); }
+        for (NSString *s in @[c[2], c[4], c[5], c[6], c[7], c[8], c[10]]) { dump(s, 1, NO, NO); dump(s, 2, NO, NO); }
+        dump(c[11], 0, YES, NO); dump(c[12], 0, YES, NO); dump(c[13], 0, YES, NO); dump(c[12], 2, YES, NO);
+        dump(c[4], 0, NO, YES); dump(c[5], 0, NO, YES); dump(c[7], 0, NO, YES); dump(c[2], 2, NO, YES); dump(@"é *ü👋* z\n\n- **y**", 0, NO, YES);
+        for (NSString *s in @[@"[**b** c](u)", @"*a [b](u) d*", @"**[b](u)**", @"[`c` d *e*](u)", @"~~[x](u) `y`~~", @"![*a* b](i.png)", @"[![i](i.png)](u)", @"<a@b.example> c@d.example http://e.example/x.", @"a~b~ ~c~", @"Setext\n===\n\n0. z\n1. y", @"- > q\n\n      code\n- \n- x", @"```  \nx\n```\n\n```\n```", @"*a\nb* <em>c *d*</em>", @"[e]()", @"[a\nb](<u v>)", @"|a|\n|-|\n\n|`x`|y|\n|-|-|", @"  lead  \n\n\ntrail  ", @"a\n\n\nb", @"^[a *b*](inflect: true)", @"^[x](morphology: {number: 'one', partOfSpeech: 'noun'}, inflectionRule: 'automatic')", @"^[x](alternateDescription: 'alt', link: 'u', inlinePresentationIntent: 2, imageURL: 'i')", @"^[x](unknown: {a: [1, 'b', null, true]})", @"^[x](a: 1, a: 2)", @"^[x](nope)", @"^[x]()"]) {
+            dump(s, 0, NO, NO);
+        }
+        for (NSString *s in @[@"  lead  *a*\nsoft\n\n\ntrail  ", @"# a\n- b", @"a  \nb\\\nc", @"^[x](a: 1)"]) { dump(s, 1, NO, NO); dump(s, 2, NO, NO); }
+        dump(@"^[x](morphology: {number: 'one', partOfSpeech: 'noun'}, inflectionRule: 'automatic')", 0, YES, NO);
+        dump(@"^[x](alternateDescription: 'alt', link: 'u', inlinePresentationIntent: 2)", 0, YES, NO);
+        dump(@"^[x](unknown: {a: [1, 'b', null, true]}, z: 1.5)", 0, YES, NO);
+        dump(@"^[x](nope) ^[y](a: 1,)", 0, YES, NO);
+        dump(@"a &nbsp; [l](u)\n<!-- c -->\n", 0, NO, YES);
+        dump(@"```\nx\ny\n```\n<div>\n\n> a\nb\n\n[l *m*](u) ![n](i)", 0, NO, YES);
+        for (NSString *s in @[@"* a\n+ b", @"- \n", @"```\n```", @"<!-- c -->", @"> - a\n\n> b", @"| a | b |\n|--|--|\n| `c` | [d](e) |\n\ntail", @"# [h](u) *i*", @"- ```\n  k\n  ```\n- <div>", @"![i](a%20b.png) [u](é.html)", @"x\\\ny", @"a\r\nb\r\n\r\nc", @"1\\. not"]) {
+            dump(s, 0, NO, NO);
+        }
+        dump(@"^[x](imageURL: 'i', link: 'l') ^[y](presentationIntent: 1)", 0, YES, NO);
+        dump(@"^[x](nope) tail", 0, YES, NO);
+        NSAttributedStringMarkdownParsingOptions *o = [NSAttributedStringMarkdownParsingOptions new];
+        line(@"defaults", [NSString stringWithFormat:@"%d %ld %ld %@ %d", o.allowsExtendedAttributes, (long)o.interpretedSyntax, (long)o.failurePolicy, o.languageCode, o.appliesSourcePositionAttributes]);
+        o.languageCode = @"de";
+        S("language", md(@"x *y*", o));
+        o.languageCode = nil;
+        o.allowsExtendedAttributes = YES;
+        o.failurePolicy = NSAttributedStringMarkdownParsingFailureReturnPartiallyParsedIfPossible;
+        S("partial", [md(@"a ^[x](nope) tail\n\nnext", o) componentsSeparatedByString:@"{"].firstObject);
+        unsigned char bad[] = {'a', 0xff, 'b'};
+        NSError *e = nil;
+        NSAttributedString *a = [[[NSAttributedString alloc] initWithMarkdown:[NSData dataWithBytes:bad length:3] options:nil baseURL:nil error:&e] autorelease];
+        line(@"badUTF8", [NSString stringWithFormat:@"%@ %@ %ld", a, e.domain, (long)e.code]);
+        S("noBase", md(@"[l](x y) [m](rel)\n# h", nil));
+    }
+}
+
 int main(int argc, char **argv) {
     static const struct { const char *name; void (*run)(void); } sections[] = {
         {"strings", strings}, {"paths", paths}, {"numbers", numbers}, {"collections", collections}, {"errors", errors},
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
         {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing}, {"timers", timers}, {"attributedPrivate", attributedPrivate},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
-        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents}, {"searchPaths", searchPaths}, {"observed", observed},
+        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents}, {"searchPaths", searchPaths}, {"observed", observed}, {"markdown", markdown},
     };
     for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {
         if (argc < 2) {

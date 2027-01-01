@@ -206,6 +206,24 @@ def reexports(out, only):
     return flags + ["-Wl,-reexported_symbols_list," + listing]
 
 
+# /usr/lib/libcmark-gfm.dylib, which macOS's Foundation parses Markdown with (pearOS: thirdparty/cache-libs builds it)
+CMARK = """attach_syntax_extension feed finish free new""".split()
+CMARK = ["_cmark_parser_" + n for n in CMARK] + ["_cmark_node_" + n for n in (
+    "first_child next parent free get_type get_type_string get_literal get_url get_title get_attributes "
+    "get_heading_level get_fence_info get_list_type get_list_delim get_list_start get_start_line get_start_column "
+    "get_end_line get_end_column get_list_marker").split()] + ["_cmark_find_syntax_extension", "_cmark_gfm_core_extensions_ensure_registered",
+    "_cmark_gfm_extensions_get_table_columns", "_cmark_gfm_extensions_get_table_alignments",
+    "_cmark_gfm_extensions_get_table_row_is_header"]
+
+
+def cmark(out):
+    stub = os.path.join(out, "private", "cmark.tbd")
+    with open(stub, "w") as f:
+        f.write("--- !tapi-tbd\ntbd-version: 4\ntargets: [ x86_64-macos ]\ninstall-name: '/usr/lib/libcmark-gfm.dylib'\n"
+                "exports:\n  - targets: [ x86_64-macos ]\n    symbols: [ %s ]\n...\n" % ", ".join("'%s'" % x for x in CMARK))
+    return ["-Wl,-weak_library," + stub]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
@@ -249,7 +267,7 @@ def main():
              "-D__CONSTANT_CFSTRINGS__=1", "-DOBJC_OLD_DISPATCH_PROTOTYPES=1", "-DDARLING=1", "-w", "-Wno-int-conversion"]
     for d in [os.path.join(PORT, "include"), os.path.join(DARLING, "include"), os.path.join(DARLING, "include", "Foundation"),
               os.path.join(DARLING, "src"), os.path.join(DARLING, "internal_include"),
-              os.path.join(HERE, "ours", "classes", "include"),
+              os.path.join(HERE, "ours", "classes", "include"), os.path.join(HERE, "upstream", "swift-cmark", "include"),
               os.path.join(HERE, "ours", "functions", "include")] + incs:
         flags += ["-I", d]
     flags += ["-idirafter", os.path.join(sdk, "usr/include/xpc"),
@@ -303,7 +321,7 @@ def main():
            "-install_name", "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
            "-compatibility_version", "300", "-current_version", "4040",
            "-Wl,-reexport_library," + cf, "-Wl,-reexport-lobjc", "-lSystem", "-licucore", "-lxml2", "-lcompression",
-                      "-Wl,-undefined,dynamic_lookup", "-Wl,-not_for_dyld_shared_cache"] + objs + swift_objs + swift_link + (reexports(out, only) if a.apple_reexports or only else ["-Wl,-weak_framework,CFNetwork"])
+                      "-Wl,-undefined,dynamic_lookup", "-Wl,-not_for_dyld_shared_cache"] + cmark(out) + objs + swift_objs + swift_link + (reexports(out, only) if a.apple_reexports or only else ["-Wl,-weak_framework,CFNetwork"])
     subprocess.check_call(cmd)
     swift_stub(out, os.path.join(fdir, "Foundation"))
 
