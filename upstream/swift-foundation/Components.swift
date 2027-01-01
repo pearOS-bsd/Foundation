@@ -15,27 +15,6 @@
 // the parts that need the rest of swift-foundation are left out. The bodies of ISO8601Format, of the URL methods and
 // of formatted(_:) are pearOS's (in ours/port/swift).
 
-public protocol FormatStyle<FormatInput, FormatOutput> : Codable, Hashable {
-
-    /// The type of data to format.
-    associatedtype FormatInput
-
-    /// The type of the formatted data.
-    associatedtype FormatOutput
-
-    /// Creates a `FormatOutput` instance from `value`.
-    func format(_ value: FormatInput) -> FormatOutput
-
-    /// If the format allows selecting a locale, returns a copy of this format with the new locale set. Default implementation returns an unmodified self.
-    func locale(_ locale: Locale) -> Self
-}
-
-extension FormatStyle {
-    public func locale(_ locale: Locale) -> Self {
-        return self
-    }
-}
-
 extension Locale {
 
     /// An ISO 15924 script code, such as "Latn". Case-insensitive.
@@ -223,45 +202,3 @@ extension URL {
     }
 }
 
-extension Date {
-    /// Options for generating and parsing string representations of dates following the ISO 8601 standard.
-    public struct ISO8601FormatStyle : Codable, Hashable {
-        public enum TimeZoneSeparator : String, Codable {
-            case colon = ":"
-            case omitted = ""
-        }
-
-        public enum DateSeparator : String, Codable {
-            case dash = "-"
-            case omitted = ""
-        }
-
-        public enum TimeSeparator : String, Codable {
-            case colon = ":"
-            case omitted = ""
-        }
-
-        public enum DateTimeSeparator : String, Codable {
-            case space = " "
-            case standard = "'T'"
-        }
-
-        public private(set) var timeSeparator: TimeSeparator
-        public private(set) var includingFractionalSeconds: Bool
-        public private(set) var timeZoneSeparator: TimeZoneSeparator
-        public private(set) var dateSeparator: DateSeparator
-        public private(set) var dateTimeSeparator: DateTimeSeparator
-        /// The time zone to use to create and parse date representations.
-        public var timeZone: TimeZone
-
-        // The default is the format of RFC 3339 with no fractional seconds: "yyyy'-'MM'-'dd'T'HH':'mm':'ss'Z'"
-        public init(dateSeparator: DateSeparator = .dash, dateTimeSeparator: DateTimeSeparator = .standard, timeSeparator: TimeSeparator = .colon, timeZoneSeparator: TimeZoneSeparator = .omitted, includingFractionalSeconds: Bool = false, timeZone: TimeZone = TimeZone(secondsFromGMT: 0)!) {
-            self.dateSeparator = dateSeparator
-            self.dateTimeSeparator = dateTimeSeparator
-            self.timeSeparator = timeSeparator
-            self.timeZoneSeparator = timeZoneSeparator
-            self.includingFractionalSeconds = includingFractionalSeconds
-            self.timeZone = timeZone
-        }
-    }
-}

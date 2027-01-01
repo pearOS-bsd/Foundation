@@ -14,32 +14,6 @@ extension Date {
     }
 }
 
-extension Date.ISO8601FormatStyle: FormatStyle {
-    public func format(_ value: Date) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .nanosecond], from: value)
-        func digits(_ number: Int, _ width: Int) -> String {
-            let text = String(number)
-            return String(repeating: "0", count: max(0, width - text.count)) + text
-        }
-        var result = digits(c.year!, 4) + dateSeparator.rawValue + digits(c.month!, 2) + dateSeparator.rawValue + digits(c.day!, 2)
-        result += dateTimeSeparator == .space ? " " : "T"
-        result += digits(c.hour!, 2) + timeSeparator.rawValue + digits(c.minute!, 2) + timeSeparator.rawValue + digits(c.second!, 2)
-        if includingFractionalSeconds {
-            result += "." + digits(c.nanosecond! / 1_000_000, 3)
-        }
-        let offset = timeZone.secondsFromGMT(for: value)
-        if offset == 0 {
-            result += "Z"
-        } else {
-            let magnitude = abs(offset)
-            result += (offset < 0 ? "-" : "+") + digits(magnitude / 3600, 2) + timeZoneSeparator.rawValue + digits(magnitude / 60 % 60, 2)
-        }
-        return result
-    }
-}
-
 extension URL {
     public init(filePath path: String, directoryHint: DirectoryHint = .inferFromPath, relativeTo base: URL? = nil) {
         let isDirectory: Bool
