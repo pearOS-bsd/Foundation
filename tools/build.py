@@ -124,6 +124,17 @@ def rope_module(out, sdk, incremental):
     return obj, folder
 
 
+def system_overlay(out, sdk):
+    """FilePath.init(URL): the _System_Foundation module that macOS's Foundation contains."""
+    obj = os.path.join(out, "obj", "system-foundation.swift.o")
+    subprocess.check_call(["xcrun", "swiftc", "-target", SWIFT_TARGET, "-sdk", sdk, "-O", "-wmo",
+                           "-enable-library-evolution", "-parse-as-library", "-swift-version", "5", "-suppress-warnings",
+                           "-module-name", "_System_Foundation", "-module-cache-path", os.path.join(out, "modules"),
+                           "-Xfrontend", "-disable-autolink-framework", "-Xfrontend", "Foundation",
+                           "-c", "-o", obj, os.path.join(PORT, "system", "FilePath.swift")])
+    return obj
+
+
 def swift_overlay(out, sdk, incremental, combine):
     """Objects of the Swift overlay and the flags that link them."""
     obj = os.path.join(out, "obj", "overlay-combine.swift.o" if combine else "overlay.swift.o")
@@ -147,7 +158,7 @@ def swift_overlay(out, sdk, incremental, combine):
         if r.returncode:
             sys.exit("the Swift overlay does not compile:\n" + "\n".join(
                 x for x in r.stderr.split("\n") if ": error:" in x)[:4000])
-    objs = [obj, rope]
+    objs = [obj, rope, system_overlay(out, sdk)]
     for name in ("DataThunks.m", "BundleLookup.mm"):
         o = os.path.join(out, "obj", name + ".o")
         subprocess.check_call(["clang", "-c"] + target + ["-fno-objc-arc", "-fblocks", "-w", "-I", shims, os.path.join(OVERLAY, name),

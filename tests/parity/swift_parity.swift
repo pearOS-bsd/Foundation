@@ -251,11 +251,97 @@ func applications() {
     S("apps.sequence", done.wait(timeout: .now() + 5) == .success)
 }
 
-let sections: [String: () -> Void] = ["applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
+// what the frameworks Finder loads import
+func finder() {
+    let en = Locale(identifier: "en_US")
+    let de = Locale(identifier: "de_DE")
+    let base = URL(fileURLWithPath: "/tmp/pear", isDirectory: true)
+    for (key, part) in [("plain", "a"), ("slash", "a/"), ("deep", "a/b c"), ("empty", ""), ("lead", "/x")] {
+        S("finder.url.path.\(key)", base.appending(path: part).absoluteString)
+        S("finder.url.component.\(key)", base.appending(component: part).absoluteString)
+    }
+    S("finder.url.isDir", base.appending(path: "d", directoryHint: .isDirectory).absoluteString)
+    S("finder.url.check", URL(fileURLWithPath: "/usr").appending(path: "lib", directoryHint: .checkFileSystem).absoluteString)
+    let web = URL(string: "https://example.com/p?a=1")!
+    S("finder.url.query", web.appending(queryItems: [URLQueryItem(name: "b c", value: "&d"), URLQueryItem(name: "e", value: nil)]).absoluteString)
+    S("finder.url.webPath", web.appending(path: "z y").absoluteString)
+    S("finder.url.temporary", URL.temporaryDirectory.path == URL(fileURLWithPath: NSTemporaryDirectory()).path)
+    S("finder.url.caches", URL.cachesDirectory.path.hasSuffix("/Library/Caches"))
+    let low = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    let high = UUID(uuidString: "01000000-0000-0000-0000-000000000000")!
+    S("finder.uuid", [low < high, high < low, low < low])
+    let counts: [Int64] = [0, 1, 512, 999, 1000, 1024, 15_000, 999_499, 999_500, 1_234_567, 1_000_000_000, 5_368_709_120, 1_500_000_000_000]
+    for style in [ByteCountFormatStyle.Style.file, .memory] {
+        for count in counts {
+            S("finder.bytes.\(style).\(count)", ByteCountFormatStyle(style: style, locale: en).format(count))
+        }
+    }
+    S("finder.bytes.de", ByteCountFormatStyle(style: .file, locale: de).format(1_234_567))
+    S("finder.bytes.deZero", ByteCountFormatStyle(style: .file, locale: de).format(0))
+    S("finder.bytes.noSpell", ByteCountFormatStyle(style: .file, spellsOutZero: false, locale: en).format(0))
+    S("finder.bytes.actual", ByteCountFormatStyle(style: .file, includesActualByteCount: true, locale: en).format(1_234_567))
+    S("finder.bytes.units", ByteCountFormatStyle(style: .file, allowedUnits: [.mb], locale: en).format(5_000))
+    S("finder.bytes.generic", Int(2_000_000).formatted(ByteCountFormatStyle(style: .file, locale: en)))
+    let start = Date(timeIntervalSince1970: 1_700_000_000)
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    for (key, length) in [("s", 5.0), ("m", 125.0), ("h", 7384.0), ("exact", 3600.0), ("d", 200_000.0), ("zero", 0.0)] {
+        let range = start..<start.addingTimeInterval(length)
+        let style = Date.ComponentsFormatStyle(style: .condensedAbbreviated, locale: en, calendar: calendar, fields: [.hour, .minute, .second])
+        S("finder.components.\(key)", style.format(range))
+        S("finder.components.all.\(key)", Date.ComponentsFormatStyle(style: .condensedAbbreviated, locale: en, calendar: calendar, fields: nil).format(range))
+        S("finder.components.de.\(key)", range.formatted(Date.ComponentsFormatStyle(style: .condensedAbbreviated, locale: de, calendar: calendar, fields: [.hour, .minute])))
+    }
+    for (key, style) in [("wide", Date.ComponentsFormatStyle.Style.wide), ("abbreviated", .abbreviated), ("narrow", .narrow), ("spellOut", .spellOut)] {
+        S("finder.components.\(key)", Date.ComponentsFormatStyle(style: style, locale: en, calendar: calendar, fields: [.hour, .minute]).format(start..<start.addingTimeInterval(7384)))
+    }
+    struct Named: CodableWithConfiguration, Equatable {
+        var name: String
+        init(_ name: String) { self.name = name }
+        init(from decoder: Decoder, configuration: String) throws {
+            name = configuration + (try decoder.singleValueContainer().decode(String.self))
+        }
+        func encode(to encoder: Encoder, configuration: String) throws {
+            var container = encoder.singleValueContainer()
+            try container.encode(configuration + name)
+        }
+    }
+    let json = try! JSONEncoder().encode(Named("b"), configuration: "a")
+    S("finder.json.encode", String(data: json, encoding: .utf8))
+    S("finder.json.decode", try! JSONDecoder().decode(Named.self, from: json, configuration: "c").name)
+    let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+    archiver.encode([NSString("a"), NSString("b")] as NSArray, forKey: "array")
+    archiver.encode(["k": NSNumber(value: 1)] as NSDictionary, forKey: "dictionary")
+    archiver.finishEncoding()
+    let unarchiver = try! NSKeyedUnarchiver(forReadingFrom: archiver.encodedData)
+    S("finder.coder.array", unarchiver.decodeArrayOfObjects(ofClass: NSString.self, forKey: "array"))
+    S("finder.coder.dictionary", unarchiver.decodeDictionary(withKeyClass: NSString.self, objectClass: NSNumber.self, forKey: "dictionary"))
+    let path = NSTemporaryDirectory() + "parity.finder"
+    FileManager.default.createFile(atPath: path, contents: nil)
+    let writer = FileHandle(forWritingAtPath: path)!
+    try! writer.write(contentsOf: Data([1, 2, 3, 4, 5]))
+    try! writer.close()
+    let reader = FileHandle(forReadingAtPath: path)!
+    S("finder.file.read", try! reader.read(upToCount: 3)?.map { $0 })
+    S("finder.file.rest", try! reader.read(upToCount: 10)?.map { $0 })
+    S("finder.file.end", try! reader.read(upToCount: 10)?.map { $0 })
+    try? FileManager.default.removeItem(atPath: path)
+    let done = DispatchSemaphore(value: 0)
+    Task.detached {
+        do {
+            let (data, response) = try await URLSession.shared.data(for: URLRequest(url: URL(string: "data:text/plain,hello")!))
+            S("finder.session", "\(String(decoding: data, as: UTF8.self)) \(response.mimeType ?? "")")
+        } catch { S("finder.session", "error \((error as NSError).code)") }
+        done.signal()
+    }
+    S("finder.session.done", done.wait(timeout: .now() + 10) == .success)
+}
+
+let sections: [String: () -> Void] = ["finder": finder, "applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
                                       "system": system, "modern": modern,
                                       "attributed": attributed, "resources": resources]
 if CommandLine.arguments.count < 2 {
-    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications"].joined(separator: " "))
+    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications", "finder"].joined(separator: " "))
 } else {
     // where Foundation came from, on stderr as foundation_parity does
     let image = String(cString: class_getImageName(Bundle.self)!)

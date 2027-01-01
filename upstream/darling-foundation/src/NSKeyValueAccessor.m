@@ -1537,3 +1537,16 @@ static Method NSKeyValueMethodForPattern(Class cls, const char* pattern, const c
 }
 
 @end
+
+// Modified for pearOS: the lookup functions CoreData imports
+#define PEAR_LOCKED(expression) \
+    OSSpinLockLock(&NSKVOLock); \
+    id result = (expression); \
+    OSSpinLockUnlock(&NSKVOLock); \
+    return result;
+
+id _NSKeyValueGetterForClassAndKey(Class cls, NSString *key) { PEAR_LOCKED(_NSKeyValueGetterForClassAndKeyLocked(cls, key)) }
+id _NSKeyValueSetterForClassAndKey(Class cls, NSString *key) { PEAR_LOCKED(_NSKeyValueSetterForClassAndKeyLocked(cls, key)) }
+id _NSKeyValueMutableSetGetterForClassAndKey(Class cls, NSString *key) { PEAR_LOCKED([NSObject _createMutableSetValueGetterWithContainerClassID:cls key:key]) }
+id _NSKeyValuePrimitiveGetterForClassAndKey(Class cls, NSString *key) { return [[cls _createValuePrimitiveGetterWithContainerClassID:cls key:key] autorelease]; }
+id _NSKeyValuePrimitiveSetterForClassAndKey(Class cls, NSString *key) { return [[cls _createValuePrimitiveSetterWithContainerClassID:cls key:key] autorelease]; }

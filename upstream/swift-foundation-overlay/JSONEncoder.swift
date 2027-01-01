@@ -272,10 +272,24 @@ open class JSONEncoder {
                                              EncodingError.Context(codingPath: [], debugDescription: "Unable to encode the given top-level value to JSON.", underlyingError: error))
         }
     }
+
+    // Modified for pearOS
+    open func encode<T: EncodableWithConfiguration>(_ value: T, configuration: T.EncodingConfiguration) throws -> Data {
+        let encoder = __JSONEncoder(options: self.options)
+        try value.encode(to: encoder, configuration: configuration)
+        guard encoder.storage.count > 0 else {
+            throw EncodingError.invalidValue(value,
+                                             EncodingError.Context(codingPath: [], debugDescription: "Top-level \(T.self) did not encode any values."))
+        }
+        let topLevel = encoder.storage.popContainer()
+        let writingOptions = JSONSerialization.WritingOptions(rawValue: self.outputFormatting.rawValue).union(.fragmentsAllowed)
+        return try JSONSerialization.data(withJSONObject: topLevel, options: writingOptions)
+    }
 }
 
 // MARK: - __JSONEncoder
 
+// Modified for pearOS: the configuration forms of newer Foundation, over the same coder.
 // NOTE: older overlays called this class _JSONEncoder.
 // The two must coexist without a conflicting ObjC class name, so it
 // was renamed. The old name must not be used in the new runtime.
@@ -1211,6 +1225,17 @@ open class JSONDecoder {
         }
 
         return value
+    }
+
+    // Modified for pearOS
+    open func decode<T: DecodableWithConfiguration>(_ type: T.Type, from data: Data, configuration: T.DecodingConfiguration) throws -> T {
+        let topLevel: Any
+        do {
+           topLevel = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+        } catch {
+            throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: [], debugDescription: "The given data was not valid JSON.", underlyingError: error))
+        }
+        return try T(from: __JSONDecoder(referencing: topLevel, options: self.options), configuration: configuration)
     }
 }
 

@@ -136,6 +136,16 @@ static NSString* frameworkPathForPath(NSString *filePath) {
     CF_ONCE_END(once);
 }
 
+// Modified for pearOS: the setter the system's frameworks import
+void _NSSetMainBundle(NSBundle *bundle)
+{
+    if (bundle == nil) return;
+    [NSBundle mainBundle];
+    NSBundle *old = mainBundle;
+    mainBundle = [bundle retain];
+    [old release];
+}
+
 + (NSBundle *)mainBundle
 {
     static __CFOnceToken once = 0L;

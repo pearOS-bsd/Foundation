@@ -1044,6 +1044,31 @@ static void documents(void) {
     line(@"volumes.devfs", [NSString stringWithFormat:@"%lu %@ %ld", (unsigned long)volumes.count, error.domain, (long)error.code]);
 }
 
+// private functions the system's frameworks import
+extern NSString *_NSNewStringByAppendingStrings(NSZone *, NSString *, ...);
+extern void _NSRequestConcreteObject(id, SEL);
+extern NSError *_NSErrorWithFilePathErrnoVariantAndExtraUserInfo(NSInteger, id, BOOL, NSString *, NSDictionary *);
+extern NSString *const NSImageURLAttributeName;
+
+static void finderSymbols(void) {
+    NSString *joined = _NSNewStringByAppendingStrings(NULL, @"a", @"b", @"", @"c", nil);
+    line(@"finder.append", joined);
+    line(@"finder.imageURL", NSImageURLAttributeName);
+    @try {
+        _NSRequestConcreteObject([[[NSObject alloc] init] autorelease], @selector(count));
+    } @catch (NSException *e) {
+        line(@"finder.abstract", [NSString stringWithFormat:@"%@ | %@", e.name, e.reason]);
+    }
+    int errors[] = {EPERM, ENOENT, EIO, EACCES, EEXIST, EISDIR, EFBIG, ENOSPC, EROFS, ENAMETOOLONG, EDQUOT};
+    for (int i = 0; i < 11; i++) {
+        for (int reading = 0; reading < 2; reading++) {
+            NSError *e = _NSErrorWithFilePathErrnoVariantAndExtraUserInfo(errors[i], @"/p", reading, reading ? @"Copy" : nil, @{@"x": @1});
+            line([NSString stringWithFormat:@"finder.errno.%d.%d", errors[i], reading],
+                 [NSString stringWithFormat:@"%ld %@ %@", (long)e.code, join([e.userInfo.allKeys sortedArrayUsingSelector:@selector(compare:)]), e.userInfo[@"NSUserStringVariant"]]);
+        }
+    }
+}
+
 // where the classes of this process come from, so that a run that silently used Apple's is noticed
 static void origin(void) {
     Dl_info di;
@@ -1058,7 +1083,7 @@ int main(int argc, char **argv) {
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
         {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing}, {"timers", timers}, {"attributedPrivate", attributedPrivate},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
-        {"categories", categories}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents},
+        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents},
     };
     for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {
         if (argc < 2) {
