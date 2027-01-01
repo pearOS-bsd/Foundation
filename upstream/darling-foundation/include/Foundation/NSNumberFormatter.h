@@ -42,6 +42,8 @@ typedef struct __CFNumberFormatter* CFNumberFormatterRef;
 
 @interface NSNumberFormatter : NSFormatter
 {
+    // pearOS: how often the settings changed
+    long long _generation;
     NSMutableDictionary *_attributes;
     CFNumberFormatterRef _formatter;
 }

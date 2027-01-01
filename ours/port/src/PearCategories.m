@@ -411,8 +411,8 @@ extern void objc_destroyWeak(id *location);
 // for this value.  Answers observed on macOS 26.7.2.
 @implementation NSFormatter (PearDecorate)
 - (BOOL)_mayDecorateAttributedStringForObjectValue:(id)value { return YES; }
-// NSCell keeps an attributed string while this number stays the same; -1: keep none.  (Apple counts the settings
-// changes of its number and date formatters; asking again each time gives the same strings.)
+// NSCell keeps an attributed string while this number stays the same; -1: keep none.  Number and date formatters
+// count their settings changes (NSNumberFormatter.m, NSDateFormatter.m).
 - (long long)_cacheGenerationCount { return -1; }
 @end
 

@@ -150,16 +150,36 @@ static NSUInteger fractionDigitsFor(NSUInteger unit, double magnitude, BOOL adap
     return copy;
 }
 
+// pearOS: the keys macOS 26.7.2 archives, each only when it differs from a new formatter
 - (id)initWithCoder:(NSCoder *)coder
 {
-#warning TODO coder
+    self = [self init];
+    if (self)
+    {
+        _allowedUnits = [coder decodeIntegerForKey:@"NSUnits"];
+        _countStyle = [coder decodeIntegerForKey:@"NSKBSize"];
+        _formattingContext = [coder decodeIntegerForKey:@"NSFormattingContext"];
+        _adaptive = ![coder decodeBoolForKey:@"NSNoAdaptive"];
+        _allowsNonnumericFormatting = ![coder decodeBoolForKey:@"NSNoNonnumeric"];
+        _includesUnit = ![coder decodeBoolForKey:@"NSNoUnit"];
+        _includesCount = ![coder decodeBoolForKey:@"NSNoCount"];
+        _includesActualByteCount = [coder decodeBoolForKey:@"NSActual"];
+        _zeroPadsFractionDigits = [coder decodeBoolForKey:@"NSZeroPad"];
+    }
     return self;
 }
 
-- (void)encodeWithCoder:(NSCoder *)aCoder
+- (void)encodeWithCoder:(NSCoder *)coder
 {
-#warning TODO coder
-    return;
+    if (_allowedUnits) [coder encodeInteger:_allowedUnits forKey:@"NSUnits"];
+    if (_countStyle) [coder encodeInteger:_countStyle forKey:@"NSKBSize"];
+    if (_formattingContext) [coder encodeInteger:_formattingContext forKey:@"NSFormattingContext"];
+    if (!_adaptive) [coder encodeBool:YES forKey:@"NSNoAdaptive"];
+    if (!_allowsNonnumericFormatting) [coder encodeBool:YES forKey:@"NSNoNonnumeric"];
+    if (!_includesUnit) [coder encodeBool:YES forKey:@"NSNoUnit"];
+    if (!_includesCount) [coder encodeBool:YES forKey:@"NSNoCount"];
+    if (_includesActualByteCount) [coder encodeBool:YES forKey:@"NSActual"];
+    if (_zeroPadsFractionDigits) [coder encodeBool:YES forKey:@"NSZeroPad"];
 }
 
 // This property must be defined by hand as the type of the ivar does

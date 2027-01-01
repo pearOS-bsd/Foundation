@@ -1027,6 +1027,12 @@ static NSURL *_NSItemReplacementDirectoryForItem(NSURL *item, NSError **error)
         return domain == NSUserDomainMask ? _NSItemReplacementDirectoryForItem(url, error) : nil;
     }
 
+    // pearOS: all applications and all libraries of the system domain are not the first path (macOS 26.7.2)
+    if (domain == NSSystemDomainMask && (directory == NSAllApplicationsDirectory || directory == NSAllLibrariesDirectory))
+    {
+        return [NSURL fileURLWithPath:directory == NSAllApplicationsDirectory ? @"/System/Applications/Demos" : @"/Developer" isDirectory:YES];
+    }
+
     // how is appropriateForURL come into play? it does not seem to be used...
     NSArray *paths = NSSearchPathForDirectoriesInDomains(directory, domain, YES);
     if ([paths count] == 0)

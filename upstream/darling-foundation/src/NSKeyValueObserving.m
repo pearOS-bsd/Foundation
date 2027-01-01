@@ -808,11 +808,6 @@ __NSSetAndNotify(UnsignedLong, unsigned long)
 __NSSetAndNotify(UnsignedShort, unsigned short)
 
 
-static void NSKVODeallocateBreak(id self, const char *name)
-{
-    NSLog(@"An instance %p of class %s was deallocated while key value observers were still registered with it. Observation Info was leaked and may even become mistakenly attached to some other object.\nSet a breakpoint on NSKVODeallocateBreak to stop here in the debugger.", self, name);
-}
-
 static void NSKVOForgetObservationInfoIfStillSet(id self, NSKeyValueObservationInfo *info);
 
 static void NSKVODeallocate(id self, SEL _cmd)
@@ -821,11 +816,16 @@ static void NSKVODeallocate(id self, SEL _cmd)
     NSArray *observances = [[observationInfo observances] retain];
     struct objc_super super = {self, class_getSuperclass(object_getClass(self))};
     const char *name = object_getClassName(self);
+    Class real = super.super_class;
+    BOOL ownAccessors = class_getMethodImplementation(real, @selector(observationInfo)) != class_getMethodImplementation([NSObject class], @selector(observationInfo))
+        || class_getMethodImplementation(real, @selector(setObservationInfo:)) != class_getMethodImplementation([NSObject class], @selector(setObservationInfo:));
     ((void (*)(struct objc_super *, SEL))objc_msgSendSuper)(&super, _cmd);
     NSKVOForgetObservationInfoIfStillSet(self, observationInfo);
-    if (observances.count > 0)
+    // pearOS: since macOS 10.13 observers left on an autonotifying object are dropped without a word; it is still an
+    // error for a class with its own observation info accessors (observed on macOS 26.7.2)
+    if (observances.count > 0 && ownAccessors)
     {
-        NSKVODeallocateBreak(self, name);
+        [NSException raise:NSInternalInconsistencyException format:@"An instance %p of class %s was deallocated while key value observers were still registered with it.", self, name];
     }
     [observances release];
     [observationInfo release];

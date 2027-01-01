@@ -129,3 +129,13 @@ initializer returns the mutable string the parser built, as macOS does.
 ## upstream/swift-foundation: Markdown attributes
 `FoundationAttributes.swift`: the `presentationIntent`, `markdownSourcePosition` and `inflectionAlternative` members of
 the Foundation scope, whose types are ours (`ours/port/swift/Markdown.swift`).
+
+## upstream/darling-foundation: observed objects going away, formatter generations, two directories
+`NSKeyValueObserving.m`: observers left on a deallocated object are dropped silently, as macOS since 10.13; a class
+with its own observation info accessors raises.  `NSNumberFormatter.m`, `NSDateFormatter.m` and their headers:
+`_cacheGenerationCount` counts the settings changes.  `NSFileManager.m`: `URLForDirectory:` of all applications and
+all libraries in the system domain.
+
+## upstream/darling-foundation: NSByteCountFormatter coding
+`NSByteCountFormatter.m`: `initWithCoder:` / `encodeWithCoder:` with macOS's keys (Disk Utility's capacity box, a
+formatter from its nib).
