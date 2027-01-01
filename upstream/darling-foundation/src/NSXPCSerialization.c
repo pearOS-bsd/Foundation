@@ -750,6 +750,9 @@ static CFIndex startContainerRead(
     struct NSXPCObject *firstItem,
     unsigned char expectedMarker
 ) {
+    // Modified for pearOS: a dictionary written before can be a reference too (SharedFileList's replies).
+    struct NSXPCObject first = referenced(deserializer, object);
+    object = &first;
     unsigned char actualMarker;
     if (!validateAndRead(deserializer, object->offset, 1, &actualMarker)) {
         return -1;

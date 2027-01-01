@@ -18,6 +18,9 @@
 @implementation NSProcessInfo (PearSuddenTermination)
 // macOS exits here only while sudden termination is enabled; it is not enabled by us, so the program quits as usual
 - (void)_exitIfSuddenTerminationEnabledWithStatus:(int)status {}
+
+// the same while sudden termination is disabled, which is how a process starts: AppKit goes on to exit itself
+- (void)_exitWhenSuddenTerminationEnabledWithStatus:(int)status {}
 @end
 
 @implementation NSBundle (PearLibraryName)

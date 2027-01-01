@@ -60,6 +60,14 @@ static NSError *versionError(NSInteger code, NSURL *url)
     return [NSError errorWithDomain:NSCocoaErrorDomain code:code userInfo:info];
 }
 
+// Modified for pearOS: NSDocument asks this after a save (Foundation 26.7.2, -[NSDocument
+// _updateTemporaryVersionStorageState]). macOS answers YES for a file on an ordinary volume and needs no temporary
+// storage there. pearOS keeps no versions yet; answering NO would make AppKit treat every volume as one that cannot.
++ (BOOL)_permanentVersionStorageSupportedForURL:(NSURL *)url temporaryStorageIdentifier:(NSString *)identifier error:(NSError **)error
+{
+    return YES;
+}
+
 + (NSFileVersion *)currentVersionOfItemAtURL:(NSURL *)url
 {
     NSDictionary *attributes = itemAttributes(url);

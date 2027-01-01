@@ -799,6 +799,93 @@ xpc_release(reply);
 	}];
 }
 
+// Modified for pearOS: the private asynchronous forms AppKit saves and reads documents with (Foundation 26.7.2,
+// -[NSFileCoordinator(NSPrivate) __coordinate...]).  The accessor gets the URL, an error and the block that ends the
+// access.
+- (void)__pearCoordinate: (NSArray<NSFileAccessIntent*>*)intents byAccessor: (void (^)(NSError* error, void (^done)(void)))accessor
+{
+	accessor = [[accessor copy] autorelease];
+	[self acquireIntents: intents completion: ^(NSError* error, NSArray<NSFileAccessFinisher>* finishers) {
+		finishers = [[finishers copy] autorelease];
+		accessor(error, [[^{
+			for (NSFileAccessFinisher finisher in finishers) {
+				finisher();
+			}
+		} copy] autorelease]);
+	}];
+}
+
+// the synchronous forms, in which the accessor ends the access itself (AppKit opens documents with them)
+- (void)__pearHold: (NSFileAccessIntent*)intent error: (NSError**)outError byAccessor: (void (^)(NSURL* newURL, void (^done)(void)))accessor
+{
+	__block NSError* accessError = nil;
+	__block NSArray<NSFileAccessFinisher>* held = nil;
+	dispatch_semaphore_t waiter = dispatch_semaphore_create(0);
+
+	[self acquireIntents: @[intent] completion: ^(NSError* error, NSArray<NSFileAccessFinisher>* finishers) {
+		accessError = [error retain];
+		held = [finishers copy];
+		dispatch_semaphore_signal(waiter);
+	}];
+	dispatch_semaphore_wait(waiter, DISPATCH_TIME_FOREVER);
+	dispatch_release(waiter);
+
+	if (accessError != nil) {
+		[accessError autorelease];
+		if (outError != NULL) {
+			*outError = accessError;
+		}
+		return;
+	}
+
+	// a heap block: AppKit ends the access after this method has returned.  It captures a plain variable, because
+	// a copied block does not retain a __block one without ARC.
+	NSArray<NSFileAccessFinisher>* finishers = [held autorelease];
+	accessor(intent.URL, [[^{
+		for (NSFileAccessFinisher finisher in finishers) {
+			finisher();
+		}
+	} copy] autorelease]);
+}
+
+- (void)_coordinateReadingItemAtURL: (NSURL*)url options: (NSFileCoordinatorReadingOptions)options error: (NSError**)outError byAccessor: (void (^)(NSURL* newURL, void (^done)(void)))reader
+{
+	[self __pearHold: [NSFileAccessIntent readingIntentWithURL: url options: options] error: outError byAccessor: reader];
+}
+
+- (void)_coordinateWritingItemAtURL: (NSURL*)url options: (NSFileCoordinatorWritingOptions)options error: (NSError**)outError byAccessor: (void (^)(NSURL* newURL, void (^done)(void)))writer
+{
+	[self __pearHold: [NSFileAccessIntent writingIntentWithURL: url options: options] error: outError byAccessor: writer];
+}
+
+- (void)__coordinateReadingItemAtURL: (NSURL*)url options: (NSFileCoordinatorReadingOptions)options purposeID: (NSString*)purpose byAccessor: (void (^)(NSURL* newURL, NSError* error, void (^done)(void)))reader
+{
+	reader = [[reader copy] autorelease];
+	[self __pearCoordinate: @[[NSFileAccessIntent readingIntentWithURL: url options: options]] byAccessor: ^(NSError* error, void (^done)(void)) {
+		reader(url, error, done);
+	}];
+}
+
+- (void)__coordinateWritingItemAtURL: (NSURL*)url options: (NSFileCoordinatorWritingOptions)options purposeID: (NSString*)purpose byAccessor: (void (^)(NSURL* newURL, NSError* error, void (^done)(void)))writer
+{
+	writer = [[writer copy] autorelease];
+	[self __pearCoordinate: @[[NSFileAccessIntent writingIntentWithURL: url options: options]] byAccessor: ^(NSError* error, void (^done)(void)) {
+		writer(url, error, done);
+	}];
+}
+
+- (void)__coordinateReadingItemAtURL: (NSURL*)readingURL options: (NSFileCoordinatorReadingOptions)readingOptions writingItemAtURL: (NSURL*)writingURL options: (NSFileCoordinatorWritingOptions)writingOptions purposeID: (NSString*)purpose byAccessor: (void (^)(NSURL* newReadingURL, NSURL* newWritingURL, NSError* error, void (^done)(void)))readerWriter
+{
+	readerWriter = [[readerWriter copy] autorelease];
+	NSArray<NSFileAccessIntent*>* intents = @[
+		[NSFileAccessIntent readingIntentWithURL: readingURL options: readingOptions],
+		[NSFileAccessIntent writingIntentWithURL: writingURL options: writingOptions],
+	];
+	[self __pearCoordinate: intents byAccessor: ^(NSError* error, void (^done)(void)) {
+		readerWriter(readingURL, writingURL, error, done);
+	}];
+}
+
 - (void)coordinateReadingItemAtURL: (NSURL*)url options:(NSFileCoordinatorReadingOptions)options error: (NSError**)outError byAccessor: (void (^)(NSURL* newURL))reader
 {
 	[self accessIntents: @[[NSFileAccessIntent readingIntentWithURL: url options: options]] error: outError byAccessor: ^{

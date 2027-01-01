@@ -3,6 +3,7 @@
 // run.py compares them.  Sections follow the usage ranking of tools/measure.  One section per process, so that a
 // crash loses only its own section.
 #include <objc/runtime.h>
+#import <objc/message.h>
 #import <Foundation/Foundation.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <dlfcn.h>
@@ -990,6 +991,43 @@ static void xpccoder(void) {
     }
 }
 
+// what AppKit saves and opens documents with: growth of mutable data, containers a bplist17 refers back to,
+// coordinated access that the accessor ends itself, and the version store question
+static void documents(void) {
+    NSMutableData *data = [NSMutableData data];
+    NSMutableArray *capacities = [NSMutableArray array];
+    NSUInteger last = 0;
+    uint8_t chunk[96] = {0};
+    for (int i = 0; i < 24; i++) {
+        [data appendBytes:chunk length:sizeof chunk];
+        NSUInteger c = [[data valueForKey:@"capacity"] unsignedIntegerValue];
+        if (c != last) [capacities addObject:@(c)];
+        last = c;
+    }
+    line(@"data.capacities", join(capacities));
+
+    NSURL *url = [NSURL fileURLWithPath:@"/tmp/pear-parity-document.txt"];
+    [@"saved" writeToURL:url atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    NSFileCoordinator *coordinator = [[[NSFileCoordinator alloc] init] autorelease];
+    __block void (^end)(void) = nil;
+    __block NSString *text = nil;
+    @autoreleasepool {
+        void (*hold)(id, SEL, id, NSUInteger, id *, id) = (void *)objc_msgSend;
+        hold(coordinator, sel_registerName("_coordinateReadingItemAtURL:options:error:byAccessor:"), url, 0, NULL,
+                       ^(NSURL *at, void (^done)(void)) {
+            end = [done copy];
+            text = [[NSString alloc] initWithContentsOfURL:at encoding:NSUTF8StringEncoding error:NULL];
+        });
+        line(@"coordinate.read", text);
+    }
+    end();   // after the method returned and its pool drained, as AppKit does
+    line(@"coordinate.ended", @"yes");
+
+    BOOL (*versions)(id, SEL, id, id *, id *) = (void *)objc_msgSend;
+    SEL permanent = sel_registerName("_permanentVersionStorageSupportedForURL:temporaryStorageIdentifier:error:");
+    line(@"versions.supported", @(versions([NSFileVersion class], permanent, url, NULL, NULL)));
+}
+
 // where the classes of this process come from, so that a run that silently used Apple's is noticed
 static void origin(void) {
     Dl_info di;
@@ -1004,7 +1042,7 @@ int main(int argc, char **argv) {
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
         {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing}, {"timers", timers}, {"attributedPrivate", attributedPrivate},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
-        {"categories", categories}, {"orthography", orthography}, {"xpccoder", xpccoder},
+        {"categories", categories}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents},
     };
     for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {
         if (argc < 2) {

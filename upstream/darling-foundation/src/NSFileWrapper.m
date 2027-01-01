@@ -21,6 +21,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSURL.h>
 #import <Foundation/NSPathUtilities.h>
 #import <Foundation/FoundationErrors.h>
+#include <unistd.h>
 #include <errno.h>
 #include <objc/runtime.h>
 #include <math.h>
@@ -581,6 +582,51 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
 {
 	[self discardKindState];
 	[super dealloc];
+}
+
+@end
+
+// Modified for pearOS: the class methods AppKit saves a document with when it writes to a temporary directory first
+// (Foundation 26.7.2, +[NSFileWrapper(NSInternalForAppKit) ...]).
+@implementation NSFileWrapper (NSInternalForAppKit)
+
++ (NSURL*) _temporaryDirectoryURLForWritingToURL: (NSURL*) url error: (NSError**) error
+{
+	return [[NSFileManager defaultManager] URLForDirectory: NSItemReplacementDirectory inDomain: NSUserDomainMask
+	                                     appropriateForURL: url create: YES error: error];
+}
+
++ (void) _writeAttributes: (NSDictionary*) attributes toURL: (NSURL*) url
+{
+	applyRecordedAttributes(attributes, url);
+}
+
++ (BOOL) _finishWritingToURL: (NSURL*) url byMovingItemAtURL: (NSURL*) source addingAttributes: (NSDictionary*) attributes
+                       error: (NSError**) error
+{
+	NSFileManager* manager = [NSFileManager defaultManager];
+	NSString* path = [url path];
+	if ([manager fileExistsAtPath: path] && ![manager removeItemAtPath: path error: error]) return NO;
+	[self _writeAttributes: attributes toURL: source];
+	return [manager moveItemAtPath: [source path] toPath: path error: error];
+}
+
++ (BOOL) _finishWritingToURL: (NSURL*) url byTakingContentsFromItemAtURL: (NSURL*) source
+            addingAttributes: (NSDictionary*) attributes usingTemporaryDirectoryAtURL: (NSURL*) temporary
+              backupFileName: (NSString*) backup error: (NSError**) error
+{
+	BOOL result = [[NSFileManager defaultManager] replaceItemAtURL: url withItemAtURL: source backupItemName: backup
+		options: backup ? NSFileManagerItemReplacementWithoutDeletingBackupItem : 0 resultingItemURL: NULL error: error];
+	if (result) [self _writeAttributes: attributes toURL: url];
+	return result;
+}
+
++ (void) _removeTemporaryDirectoryAtURL: (NSURL*) url
+{
+	NSString* path = [url path];
+	if (!path || rmdir([path fileSystemRepresentation]) != 0) {
+		[[NSFileManager defaultManager] removeItemAtURL: url error: NULL];
+	}
 }
 
 @end

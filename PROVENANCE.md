@@ -69,3 +69,12 @@ blocks under `FOUNDATION_FRAMEWORK` are compiled, the private modules are left o
 ## upstream/darling-foundation: file coordination
 `NSFileCoordinator.m`: when the coordination service does not exist (the XPC reply is an error), access is granted;
 before, every coordinated read and write failed.
+
+## upstream/darling-foundation: growth of NSMutableData
+`NSData.m` (`_nsdataNextCapacity`): the capacities macOS gives a growing NSMutableData.
+
+## upstream/darling-foundation: what AppKit saves and opens documents with
+`NSFileCoordinator.m`: the private asynchronous and synchronous `coordinate...byAccessor:` forms whose accessor ends
+the access.  `NSFileWrapper.m`: `NSInternalForAppKit` (safe save through a replacement directory).
+`NSFileVersion.m`: `_permanentVersionStorageSupportedForURL:temporaryStorageIdentifier:error:`.
+`NSXPCSerialization.c`: a dictionary or array that a bplist17 refers back to is decoded.

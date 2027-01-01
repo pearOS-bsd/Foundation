@@ -1530,16 +1530,11 @@ static NSUInteger _nsdataNextCapacity(NSUInteger currentCap, NSUInteger required
     {
         return required;
     }
-    NSUInteger cap = currentCap < 32 ? 32 : currentCap;
-    while (cap < required)
-    {
-        if (cap > maxCap / 2)
-        {
-            return maxCap;
-        }
-        cap *= 2;
-    }
-    return cap;
+    // Modified for pearOS: the sizes macOS 26.7.2 gives a growing NSMutableData, one and a half times the length asked
+    // for in steps of 16 (144, 288, 576, 1008, 1584, 2448 when 96 bytes are added at a time).  BaseBoard keeps pointers
+    // into one while appending to it and only works when the block that was left behind is not reused.
+    NSUInteger want = required > maxCap / 2 ? required : required + required / 2;
+    return (want + 15) & ~(NSUInteger)15;
 }
 
 @implementation NSConcreteMutableData
