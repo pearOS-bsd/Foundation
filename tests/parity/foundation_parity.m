@@ -341,6 +341,60 @@ static int dyingPosts;
 }
 @end
 
+// private connection methods system frameworks use
+@interface NSXPCConnection (PearPrivate)
+- (dispatch_queue_t)_queue;
+- (id)userInfo;
+- (void)setUserInfo:(id)info;
+- (void)addBarrierBlock:(void (^)(void))block;
+- (void (^)(void))_additionalInvalidationHandler;
+- (void)set_additionalInvalidationHandler:(void (^)(void))handler;
+@end
+
+static void connections(void) {
+    NSXPCConnection *c = [[NSXPCConnection alloc] initWithServiceName:@"com.apple.pearos.none"];
+    line(@"queue", [NSString stringWithFormat:@"%d", [c _queue] != NULL]);
+    line(@"user-info", [NSString stringWithFormat:@"%@", c.userInfo]);
+    c.userInfo = @{@"a": @1};
+    line(@"user-info-set", [NSString stringWithFormat:@"%@", c.userInfo]);
+    __block int order = 0, additional = 0, public = 0;
+    dispatch_semaphore_t done = dispatch_semaphore_create(0), barrier = dispatch_semaphore_create(0);
+    [c set_additionalInvalidationHandler:^{ additional = ++order; }];
+    c.invalidationHandler = ^{ public = ++order; dispatch_semaphore_signal(done); };
+    [c resume];
+    [c addBarrierBlock:^{ dispatch_semaphore_signal(barrier); }];
+    line(@"barrier", [NSString stringWithFormat:@"%ld",
+                      dispatch_semaphore_wait(barrier, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC))]);
+    [c invalidate];
+    dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
+    usleep(200000);
+    line(@"invalidation-order", [NSString stringWithFormat:@"additional %d public %d", additional, public]);
+}
+
+// extension discovery: an extension point nothing provides
+@interface NSExtension : NSObject
++ (id)beginMatchingExtensionsWithAttributes:(NSDictionary *)attributes completion:(void (^)(NSArray *, NSError *))completion;
++ (void)endMatchingExtensions:(id)token;
++ (id)extensionWithIdentifier:(NSString *)identifier error:(NSError **)error;
+@end
+
+static void extensions(void) {
+    dispatch_semaphore_t answered = dispatch_semaphore_create(0);
+    id token = [NSExtension beginMatchingExtensionsWithAttributes:@{@"NSExtensionPointName": @"com.apple.pearos.none"}
+                                                       completion:^(NSArray *found, NSError *error) {
+        line(@"matched", [NSString stringWithFormat:@"%lu %@ %ld %d", (unsigned long)found.count, error.domain,
+                                                    (long)error.code, [NSThread isMainThread]]);
+        dispatch_semaphore_signal(answered);
+    }];
+    line(@"token", NSStringFromClass([token class]));
+    dispatch_semaphore_wait(answered, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
+    [NSExtension endMatchingExtensions:token];
+    dispatch_semaphore_wait(answered, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
+    NSError *error = nil;
+    id found = [NSExtension extensionWithIdentifier:@"com.apple.pearos.none" error:&error];
+    line(@"by-identifier", [NSString stringWithFormat:@"%@ %@", found, error]);
+}
+
 static void files(void) {
     id token = [[NSNotificationCenter defaultCenter] addObserverForName:@"PearDying" object:nil queue:nil
                                                             usingBlock:^(NSNotification *n) { dyingPosts++; }];
@@ -644,7 +698,7 @@ int main(int argc, char **argv) {
     static const struct { const char *name; void (*run)(void); } sections[] = {
         {"strings", strings}, {"paths", paths}, {"numbers", numbers}, {"collections", collections}, {"errors", errors},
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
-        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files},
+        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
         {"categories", categories}, {"orthography", orthography}, {"xpccoder", xpccoder},
     };

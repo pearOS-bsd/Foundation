@@ -39,6 +39,10 @@
 #import "NSXPCInterfaceInternal.h"
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSProgress.h>
+#import <Foundation/NSUUID.h>
+#include <uuid/uuid.h>
+extern void xpc_connection_set_instance(xpc_connection_t connection, uuid_t uuid);
+extern void xpc_connection_kill(xpc_connection_t connection, int signal);
 #import "NSProgressInternal.h"
 #import "NSXPCCoderInternal.h"
 
@@ -185,6 +189,8 @@ os_log_t nsxpc_get_log(void) {
 
 extern void xpc_connection_set_target_uid(xpc_connection_t, uid_t);
 
+static char userInfoKey, additionalInvalidationHandlerKey;
+
 @implementation NSXPCConnection
 
 @synthesize serviceName = _serviceName;
@@ -303,6 +309,9 @@ extern void xpc_connection_set_target_uid(xpc_connection_t, uid_t);
             if (self.invalidationHandler) {
                 self.invalidationHandler();
             }
+            // pearOS: the private second handler (ViewBridge sets it) runs after the public one, as on macOS
+            void (^additional)(void) = objc_getAssociatedObject(self, additionalInvalidationHandlerKey);
+            if (additional) additional();
 
             self.interruptionHandler = nil;
             self.invalidationHandler = nil;
@@ -1347,6 +1356,45 @@ static xpc_object_t __NSXPCCONNECTION_IS_CREATING_REPLY__(xpc_object_t original)
 @end
 
 @implementation NSXPCConnection (NSXPCPrivateStuff)
+
+// pearOS: private methods of macOS 26.7.2 that system frameworks send to a connection (ViewBridge, HIServices)
+- (dispatch_queue_t) _queue {
+    return _queue;
+}
+
+- (id) userInfo {
+    return objc_getAssociatedObject(self, userInfoKey);
+}
+
+- (void) setUserInfo: (id) userInfo {
+    objc_setAssociatedObject(self, userInfoKey, userInfo, OBJC_ASSOCIATION_RETAIN);
+}
+
+- (void (^)(void)) _additionalInvalidationHandler {
+    return [[objc_getAssociatedObject(self, additionalInvalidationHandlerKey) retain] autorelease];
+}
+
+- (void) set_additionalInvalidationHandler: (void (^)(void)) handler {
+    objc_setAssociatedObject(self, additionalInvalidationHandlerKey, handler, OBJC_ASSOCIATION_COPY);
+}
+
+- (void) addBarrierBlock: (void (^)(void)) block {
+    [self scheduleSendBarrierBlock: block];
+}
+
+- (void) _setUUID: (NSUUID *) uuid {
+    if (_xpcConnection == NULL)
+        [NSException raise: NSInvalidArgumentException format: @"%@: Custom transports do not support this method.", self];
+    uuid_t bytes;
+    [uuid getUUIDBytes: bytes];
+    xpc_connection_set_instance(_xpcConnection, bytes);
+}
+
+- (void) _killConnection: (int) signal {
+    if (_xpcConnection == NULL)
+        [NSException raise: NSInvalidArgumentException format: @"%@: Custom transports do not support this method.", self];
+    xpc_connection_kill(_xpcConnection, signal);
+}
 
 // The bplist version of the data the peer last sent, which is the one it understands.
 // QUIRK: the data header of NSXPC carries a version digit and a peer accepts only its own: Apple's Foundation on macOS
