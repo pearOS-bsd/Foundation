@@ -74,6 +74,9 @@ void CFCharacterSetFast(CFMutableCharacterSetRef set) {}
 @interface _NSExtensionContextVendor : NSObject
 @end
 @implementation _NSExtensionContextVendor
+// a program that hosts or provides extensions (Finder) asks to listen for them at start; nothing connects here
++ (void)_startListening {}
++ (void)_startListening:(BOOL)flag {}
 @end
 
 // The property list methods of before 10.6, which AppKit still calls: the error comes back as a description that the
