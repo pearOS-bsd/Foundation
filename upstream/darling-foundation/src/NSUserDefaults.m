@@ -273,8 +273,9 @@ static void initQueues() {
 {
     if (value != NULL && !NSIsPlistType(value))
     {
-        NSLog(@"%@ is not a valid type to set in NSUserDefaults", value);
-        return;
+        // pearOS: CFPreferences on macOS aborts the process here, it does not raise
+        NSLog(@"Attempt to set a non-property-list object as an NSUserDefaults/CFPreferences value");
+        abort();
     }
 
     // Avoid nuking AppleLanguages since it is used for CFLocale to write plists and such
@@ -302,8 +303,9 @@ static void initQueues() {
 {
     if (value != NULL && !NSIsPlistType(value))
     {
-        NSLog(@"%@ is not a valid type to set in NSUserDefaults", value);
-        return;
+        // pearOS: CFPreferences on macOS aborts the process here, it does not raise
+        NSLog(@"Attempt to set a non-property-list object as an NSUserDefaults/CFPreferences value");
+        abort();
     }
 
     if (value == nil && [key isEqualToString:@"AppleLanguages"])

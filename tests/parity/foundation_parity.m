@@ -326,6 +326,7 @@ static void serialization(void) {
     NSData *k = [NSKeyedArchiver archivedDataWithRootObject:pl requiringSecureCoding:NO error:NULL];
     S("keyed", [NSKeyedUnarchiver unarchiveObjectWithData:k]);
     I("keyedLength", k.length);
+    I("classNameShared", NSStringFromClass([NSDate class]) == NSStringFromClass([NSDate class]));
     S("base64", [[@"pearOS" dataUsingEncoding:NSUTF8StringEncoding] base64EncodedStringWithOptions:0]);
     NSData *z = [[@"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" dataUsingEncoding:NSUTF8StringEncoding] compressedDataUsingAlgorithm:NSDataCompressionAlgorithmZlib error:NULL];
     I("compressed", z.length > 0 && z.length < 20);
@@ -807,7 +808,7 @@ static void defaults(void) {
     [d setURL:[NSURL fileURLWithPath:@"/tmp/u"] forKey:@"u"]; S("url", [d URLForKey:@"u"].path); S("urlStored", [d objectForKey:@"u"]);
     S("kvc", [d valueForKey:@"s"]);
     [d removeObjectForKey:@"s"]; S("removed", [d objectForKey:@"s"]);
-    S("badObject", ({ [d setObject:[NSObject new] forKey:@"o"]; @"stored"; }));
+    // a non-property-list value aborts on macOS, so it is not tried here
     I("sync", [d synchronize]);
     S("persistent", [[d persistentDomainForName:suite] objectForKey:@"i"]);
     [d removePersistentDomainForName:suite];

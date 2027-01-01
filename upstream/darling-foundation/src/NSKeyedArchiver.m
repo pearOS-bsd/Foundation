@@ -358,12 +358,15 @@ static void _encodeObject(NSKeyedArchiver *archiver, id object, NSString *key)
                 [archiver->_containers addObject:dict];
                 [dict release];
 
-                encodeFinalValue(archiver, codedClassName(archiver, class), @"$classname");
+                // pearOS: the one string for $classname and for the first of $classes, so that it is written once, as on macOS
+                NSString *ownName = codedClassName(archiver, class);
+                encodeFinalValue(archiver, ownName, @"$classname");
 
                 NSMutableArray *classes = [NSMutableArray new];
                 do
                 {
-                    CFArrayAppendValue((CFMutableArrayRef)classes, codedClassName(archiver, class));
+                    CFArrayAppendValue((CFMutableArrayRef)classes, ownName ?: codedClassName(archiver, class));
+                    ownName = nil;
                     class = [class superclass];
                 } 
                 while (class != nil);

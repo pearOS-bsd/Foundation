@@ -72,7 +72,8 @@ NSString *NSStringFromClass(Class cls)
     }
     else
     {
-        return [NSString stringWithUTF8String: class_getName(cls)];
+        // pearOS: a tagged string when short, one object for every call, as on macOS; a keyed archive then has it once
+        return [(NSString *)CFStringCreateWithCString(NULL, class_getName(cls), kCFStringEncodingUTF8) autorelease];
     }
 }
 
