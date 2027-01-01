@@ -33,3 +33,17 @@ jobs:
         with:
           name: foundation-parity
           path: parity.txt
+      # for a root without Apple's dyld cache: the same framework, passing on pearOS' CFNetwork (the last green build of its main branch)
+      - name: Foundation that re-exports pearOS' CFNetwork
+        run: |
+          id=$(gh run list -R pearOS-bsd/CFNetwork -w framework -b main -s success -L 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$id" -R pearOS-bsd/CFNetwork -n CFNetwork-framework-x86_64 -D ../cfn
+          tar -C ../cfn -xf ../cfn/framework.tar
+          cfn="$PWD/../cfn/CFNetwork.framework/Versions/A/CFNetwork"
+          python3 tools/build.py ../out --incremental --cf "$(find "$PWD/../cf" -type f -name 'CoreFoundation*' | head -1)" --deps "$PWD/../deps" -j 4 --reexport CFNetwork="$cfn"
+          dyld_info -exports ../out/Foundation.framework/Versions/C/Foundation | grep -q 'NSURLSession$' || nm -m ../out/Foundation.framework/Versions/C/Foundation | grep -q 'NSURLSession$'
+          tar -C ../out -czf Foundation-reexport.tar.gz Foundation.framework
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Foundation-reexport-x86_64
+          path: Foundation-reexport.tar.gz
