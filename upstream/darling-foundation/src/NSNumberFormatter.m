@@ -161,9 +161,15 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
     defaultBehavior = behavior;
 }
 
+- (long long)_cacheGenerationCount
+{
+    return _generation;
+}
+
 - (id)init
 {
     self = [super init];
+    _generation = 6;
     if (self)
     {
         _attributes = [[NSMutableDictionary alloc] init];
@@ -478,6 +484,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setMinimum:(NSNumber *)number
 {
+    _generation += 1;
     [self _setCopiedObject:number forKey:@"minimum"];
 }
 
@@ -488,6 +495,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setMaximum:(NSNumber *)number
 {
+    _generation += 1;
     [self _setCopiedObject:number forKey:@"maximum"];
 }
 
@@ -503,6 +511,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setNumberStyle:(NSNumberFormatterStyle)style
 {
+    _generation += 1;
     NSNumber *existing = [_attributes objectForKey:@"style"];
     BOOL hasFormats = [_attributes objectForKey:@"positiveFormat"] != nil ||
                       [_attributes objectForKey:@"negativeFormat"] != nil;
@@ -531,6 +540,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setLocale:(NSLocale *)locale
 {
+    _generation += 1;
     NSLocale *existing = [_attributes objectForKey:@"locale"];
     if (locale == nil)
     {
@@ -560,6 +570,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setGeneratesDecimalNumbers:(BOOL)b
 {
+    _generation += 1;
     [_attributes setObject:[NSNumber numberWithBool:b] forKeyedSubscript:@"generatesDecimalNumbers"];
 }
 
@@ -570,6 +581,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setFormatterBehavior:(NSNumberFormatterBehavior)behavior
 {
+    _generation += 1;
     NSNumber *existing = [_attributes objectForKey:@"formatterBehavior"];
     if (existing != nil && [existing unsignedIntegerValue] == behavior)
     {
@@ -607,6 +619,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 // formatted zero, which looks the same.
 - (void)setFormat:(NSString *)format
 {
+    _generation += 1;
     NSArray *segments = patternSegments(format ?: @"");
     NSUInteger count = [segments count];
     if (count > 3)
@@ -632,6 +645,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setNegativeFormat:(NSString *)format
 {
+    _generation += 1;
     [self _setAttribute:@"negativeFormat" toPattern:format];
 }
 
@@ -642,6 +656,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setTextAttributesForNegativeValues:(NSDictionary *)newAttributes
 {
+    _generation += 1;
     [self _setCopiedObject:newAttributes forKey:@"textAttributesForNegativeValues"];
 }
 
@@ -663,6 +678,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setPositiveFormat:(NSString *)format
 {
+    _generation += 1;
     [self _setAttribute:@"positiveFormat" toPattern:format];
 }
 
@@ -673,6 +689,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setTextAttributesForPositiveValues:(NSDictionary *)newAttributes
 {
+    _generation += 1;
     [self _setCopiedObject:newAttributes forKey:@"textAttributesForPositiveValues"];
 }
 
@@ -683,6 +700,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setAllowsFloats:(BOOL)flag
 {
+    _generation += 1;
     [_attributes setObject:[NSNumber numberWithBool:flag] forKeyedSubscript:@"allowsFloats"];
 }
 
@@ -833,6 +851,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setDecimalSeparator:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterDecimalSeparator, string);
 }
 
@@ -843,6 +862,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setAlwaysShowsDecimalSeparator:(BOOL)b
 {
+    _generation += 1;
     SET_BOOL(kCFNumberFormatterAlwaysShowDecimalSeparator, b);
 }
 
@@ -853,6 +873,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setCurrencyDecimalSeparator:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterCurrencyDecimalSeparator, string);
 }
 
@@ -863,6 +884,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setUsesGroupingSeparator:(BOOL)b
 {
+    _generation += 1;
     SET_BOOL(kCFNumberFormatterUseGroupingSeparator, b);
 }
 
@@ -873,6 +895,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setGroupingSeparator:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterGroupingSeparator, string);
 }
 
@@ -883,6 +906,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setThousandSeparator:(NSString *)string
 {
+    _generation += 1;
     [self setGroupingSeparator:string];
 }
 
@@ -893,6 +917,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setHasThousandSeparators:(BOOL)b
 {
+    _generation += 1;
     [self setUsesGroupingSeparator:b];
 }
 
@@ -906,6 +931,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setLocalizesFormat:(BOOL)flag
 {
+    _generation += 1;
     [_attributes setObject:[NSNumber numberWithBool:flag] forKeyedSubscript:@"localizesFormat"];
 }
 
@@ -917,6 +943,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 // Rebuilds the formatter, whose symbol cannot be cleared.
 - (void)setZeroSymbol:(NSString *)string
 {
+    _generation += 1;
     NSString *existing = [_attributes objectForKey:(id)kCFNumberFormatterZeroSymbol];
     if (existing == string || [existing isEqual:string])
     {
@@ -933,6 +960,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setTextAttributesForZero:(NSDictionary *)newAttributes
 {
+    _generation += 1;
     [self _setCopiedObject:newAttributes forKey:@"textAttributesForZero"];
 }
 
@@ -943,6 +971,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setNilSymbol:(NSString *)string
 {
+    _generation += 1;
     [self _setCopiedObject:string forKey:@"nilSymbol"];
 }
 
@@ -953,6 +982,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setTextAttributesForNil:(NSDictionary *)newAttributes
 {
+    _generation += 1;
     [self _setCopiedObject:newAttributes forKey:@"textAttributesForNil"];
 }
 
@@ -963,6 +993,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setNotANumberSymbol:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterNaNSymbol, string);
 }
 
@@ -973,6 +1004,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setTextAttributesForNotANumber:(NSDictionary *)newAttributes
 {
+    _generation += 1;
     [self _setCopiedObject:newAttributes forKey:@"textAttributesForNotANumber"];
 }
 
@@ -983,6 +1015,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setPositiveInfinitySymbol:(NSString *)string
 {
+    _generation += 1;
     [self _setCopiedObject:string forKey:@"positiveInfinitySymbol"];
 }
 
@@ -993,6 +1026,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setTextAttributesForPositiveInfinity:(NSDictionary *)newAttributes
 {
+    _generation += 1;
     [self _setCopiedObject:newAttributes forKey:@"textAttributesForPositiveInfinity"];
 }
 
@@ -1004,6 +1038,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setNegativeInfinitySymbol:(NSString *)string
 {
+    _generation += 1;
     [self _setCopiedObject:string forKey:@"negativeInfinitySymbol"];
 }
 
@@ -1014,6 +1049,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setTextAttributesForNegativeInfinity:(NSDictionary *)newAttributes
 {
+    _generation += 1;
     [self _setCopiedObject:newAttributes forKey:@"textAttributesForNegativeInfinity"];
 }
 
@@ -1024,6 +1060,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setPositivePrefix:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterPositivePrefix, string);
 }
 
@@ -1034,6 +1071,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setPositiveSuffix:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterPositiveSuffix, string);
 }
 
@@ -1044,6 +1082,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setNegativePrefix:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterNegativePrefix, string);
 }
 
@@ -1054,6 +1093,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setNegativeSuffix:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterNegativeSuffix, string);
 }
 
@@ -1064,6 +1104,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setCurrencyCode:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterCurrencyCode, string);
 }
 
@@ -1074,6 +1115,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setCurrencySymbol:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterCurrencySymbol, string);
 }
 
@@ -1084,6 +1126,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setInternationalCurrencySymbol:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterInternationalCurrencySymbol, string);
 }
 
@@ -1094,6 +1137,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setPercentSymbol:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterPercentSymbol, string);
 }
 
@@ -1104,6 +1148,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setPerMillSymbol:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterPerMillSymbol, string);
 }
 
@@ -1114,6 +1159,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setMinusSign:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterMinusSign, string);
 }
 
@@ -1124,6 +1170,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setPlusSign:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterPlusSign, string);
 }
 
@@ -1134,6 +1181,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setExponentSymbol:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterExponentSymbol, string);
 }
 
@@ -1144,6 +1192,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setGroupingSize:(NSUInteger)number
 {
+    _generation += 1;
     SET_UNSIGNEDINTEGER(kCFNumberFormatterGroupingSize, number);
 }
 
@@ -1154,6 +1203,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setSecondaryGroupingSize:(NSUInteger)number
 {
+    _generation += 1;
     SET_UNSIGNEDINTEGER(kCFNumberFormatterSecondaryGroupingSize, number);
 }
 
@@ -1164,6 +1214,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setMultiplier:(NSNumber *)number
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterMultiplier, number);
 }
 
@@ -1174,6 +1225,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setFormatWidth:(NSUInteger)number
 {
+    _generation += 1;
     SET_UNSIGNEDINTEGER(kCFNumberFormatterFormatWidth, number);
 }
 
@@ -1184,6 +1236,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setPaddingCharacter:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterPaddingCharacter, string);
 }
 
@@ -1194,6 +1247,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setPaddingPosition:(NSNumberFormatterPadPosition)position
 {
+    _generation += 1;
     SET_UNSIGNEDINTEGER(kCFNumberFormatterPaddingPosition, position);
 }
 
@@ -1204,6 +1258,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setRoundingMode:(NSNumberFormatterRoundingMode)mode
 {
+    _generation += 1;
     SET_UNSIGNEDINTEGER(kCFNumberFormatterRoundingMode, mode);
 }
 
@@ -1214,6 +1269,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setRoundingIncrement:(NSNumber *)number
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterRoundingIncrement, number);
 }
 
@@ -1224,6 +1280,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setMinimumIntegerDigits:(NSUInteger)number
 {
+    _generation += 1;
     SET_UNSIGNEDINTEGER(kCFNumberFormatterMinIntegerDigits, number);
 }
 
@@ -1234,6 +1291,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setMaximumIntegerDigits:(NSUInteger)number
 {
+    _generation += 1;
     SET_UNSIGNEDINTEGER(kCFNumberFormatterMaxIntegerDigits, number);
 }
 
@@ -1244,6 +1302,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setMinimumFractionDigits:(NSUInteger)number
 {
+    _generation += 1;
     SET_UNSIGNEDINTEGER(kCFNumberFormatterMinFractionDigits, number);
 }
 
@@ -1254,6 +1313,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setMaximumFractionDigits:(NSUInteger)number
 {
+    _generation += 1;
     SET_UNSIGNEDINTEGER(kCFNumberFormatterMaxFractionDigits, number);
 }
 
@@ -1264,6 +1324,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setCurrencyGroupingSeparator:(NSString *)string
 {
+    _generation += 1;
     SET_ID(kCFNumberFormatterCurrencyGroupingSeparator, string);
 }
 
@@ -1274,6 +1335,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setLenient:(BOOL)b
 {
+    _generation += 1;
     SET_BOOL(kCFNumberFormatterIsLenient, b);
 }
 
@@ -1284,6 +1346,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setUsesSignificantDigits:(BOOL)b
 {
+    _generation += 1;
     SET_BOOL(kCFNumberFormatterUseSignificantDigits, b);
 }
 
@@ -1294,6 +1357,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setMinimumSignificantDigits:(NSUInteger)number
 {
+    _generation += 1;
     SET_UNSIGNEDINTEGER(kCFNumberFormatterMinSignificantDigits, number);
 }
 
@@ -1304,6 +1368,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
 
 - (void)setMaximumSignificantDigits:(NSUInteger)number
 {
+    _generation += 1;
     SET_UNSIGNEDINTEGER(kCFNumberFormatterMaxSignificantDigits, number);
 }
 

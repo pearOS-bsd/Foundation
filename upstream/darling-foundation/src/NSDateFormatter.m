@@ -81,9 +81,15 @@ static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehaviorDefault;
     defaultBehavior = behavior;
 }
 
+- (long long)_cacheGenerationCount
+{
+    return _generation;
+}
+
 - (id)init
 {
     self = [super init];
+    _generation = 1;
     if (self)
     {
         _attributes = [[NSMutableDictionary alloc] init];
@@ -280,6 +286,7 @@ static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehaviorDefault;
 
 - (void)setDateStyle:(NSDateFormatterStyle)style
 {
+    _generation += 2;
     NSNumber *old = [_attributes objectForKey:@"dateStyle"];
     if ((old == nil && style == NSDateFormatterNoStyle) ||
         (old != nil && (NSDateFormatterStyle)[old unsignedIntegerValue] == style))
@@ -314,6 +321,7 @@ static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehaviorDefault;
 
 - (void)setTimeStyle:(NSDateFormatterStyle)style
 {
+    _generation += 2;
     NSNumber *old = [_attributes objectForKey:@"timeStyle"];
     if ((old == nil && style == NSDateFormatterNoStyle) ||
         (old != nil && (NSDateFormatterStyle)[old unsignedIntegerValue] == style))
@@ -340,6 +348,7 @@ static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehaviorDefault;
 
 - (void)setDateFormat:(NSString *)string
 {
+    _generation += 2;
     NSString *old = [_attributes objectForKey:@"dateFormat"];
     if (string != nil)
     {
@@ -368,6 +377,7 @@ static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehaviorDefault;
 
 - (void)setLocalizedDateFormatFromTemplate:(NSString *)dateFormatTemplate
 {
+    _generation += 2;
     NSString *format = [[self class] dateFormatFromTemplate:dateFormatTemplate
                                                    options:0
                                                     locale:[self locale]];
@@ -386,6 +396,7 @@ static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehaviorDefault;
 
 - (void)setLocale:(NSLocale *)locale
 {
+    _generation += 2;
     NSLocale *old = [_attributes objectForKey:@"locale"];
     if (locale == nil)
     {
@@ -411,6 +422,7 @@ static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehaviorDefault;
 
 - (void)setFormattingContext:(NSFormattingContext)context
 {
+    _generation += 2;
     NSNumber *old = [_attributes objectForKey:@"formattingContext"];
     if ((old == nil && context == NSFormattingContextUnknown && _formatter == NULL) ||
         (old != nil && [old integerValue] == context))
@@ -432,6 +444,7 @@ static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehaviorDefault;
 
 - (void)setGeneratesCalendarDates:(BOOL)generate
 {
+    _generation += 2;
     [_attributes setObject:[NSNumber numberWithBool:generate] forKeyedSubscript:@"generatesCalendarDates"];
 }
 
@@ -648,6 +661,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setTimeZone:(NSTimeZone *)tz
 {
+    _generation += 2;
     SET_ID_RETAIN(kCFDateFormatterTimeZone, tz);
 }
 
@@ -658,6 +672,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setCalendar:(NSCalendar *)calendar
 {
+    _generation += 2;
     SET_ID_RETAIN(kCFDateFormatterCalendar, calendar);
 }
 
@@ -668,6 +683,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setLenient:(BOOL)lenient
 {
+    _generation += 2;
     SET_BOOL(kCFDateFormatterIsLenient, lenient);
 }
 
@@ -678,6 +694,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setTwoDigitStartDate:(NSDate *)date
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterTwoDigitStartDate, date);
 }
 
@@ -688,6 +705,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setDefaultDate:(NSDate *)date
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterDefaultDate, date);
 }
 
@@ -698,6 +716,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setEraSymbols:(NSArray *)symbols
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterEraSymbols, symbols);
 }
 
@@ -708,6 +727,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setMonthSymbols:(NSArray *)symbols
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterMonthSymbols, symbols);
 }
 
@@ -718,6 +738,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setShortMonthSymbols:(NSArray *)symbols
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterShortMonthSymbols, symbols);
 }
 
@@ -728,6 +749,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setWeekdaySymbols:(NSArray *)symbols
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterWeekdaySymbols, symbols);
 }
 
@@ -738,6 +760,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setShortWeekdaySymbols:(NSArray *)symbols
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterShortWeekdaySymbols, symbols);
 }
 
@@ -748,6 +771,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setAMSymbol:(NSString *)string
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterAMSymbol, string);
 }
 
@@ -758,6 +782,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setPMSymbol:(NSString *)string
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterPMSymbol, string);
 }
 
@@ -768,6 +793,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setLongEraSymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterLongEraSymbols, array);
 }
 
@@ -778,6 +804,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setVeryShortMonthSymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterVeryShortMonthSymbols, array);
 }
 
@@ -788,6 +815,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setStandaloneMonthSymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterStandaloneMonthSymbols, array);
 }
 
@@ -798,6 +826,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setShortStandaloneMonthSymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterShortStandaloneMonthSymbols, array);
 }
 
@@ -808,6 +837,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setVeryShortStandaloneMonthSymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterVeryShortStandaloneMonthSymbols, array);
 }
 
@@ -818,6 +848,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setVeryShortWeekdaySymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterVeryShortWeekdaySymbols, array);
 }
 
@@ -828,6 +859,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setStandaloneWeekdaySymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterStandaloneWeekdaySymbols, array);
 }
 
@@ -838,6 +870,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setShortStandaloneWeekdaySymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterShortStandaloneWeekdaySymbols, array);
 }
 
@@ -848,6 +881,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setVeryShortStandaloneWeekdaySymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterVeryShortStandaloneWeekdaySymbols, array);
 }
 
@@ -858,6 +892,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setQuarterSymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterQuarterSymbols, array);
 }
 
@@ -868,6 +903,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setShortQuarterSymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterShortQuarterSymbols, array);
 }
 
@@ -878,6 +914,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setStandaloneQuarterSymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterStandaloneQuarterSymbols, array);
 }
 
@@ -888,6 +925,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setShortStandaloneQuarterSymbols:(NSArray *)array
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterShortStandaloneQuarterSymbols, array);
 }
 
@@ -898,6 +936,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setGregorianStartDate:(NSDate *)date
 {
+    _generation += 2;
     SET_ID(kCFDateFormatterGregorianStartDate, date);
 }
 
@@ -908,6 +947,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setDoesRelativeDateFormatting:(BOOL)b
 {
+    _generation += 2;
     SET_BOOL(kCFDateFormatterDoesRelativeDateFormattingKey, b);
 }
 
@@ -918,6 +958,7 @@ static BOOL _NSDateFormatterPropertyResetsICU(CFStringRef prop)
 
 - (void)setFormatterBehavior:(NSDateFormatterBehavior)behavior
 {
+    _generation += 2;
     NSNumber *old = [_attributes objectForKey:@"formatterBehavior"];
     if (old != nil && (NSDateFormatterBehavior)[old unsignedIntegerValue] == behavior)
     {

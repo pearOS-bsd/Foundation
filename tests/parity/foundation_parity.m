@@ -1228,13 +1228,77 @@ static void markdown(void) {
     }
 }
 
+@interface PearWatcher : NSObject
+@end
+@implementation PearWatcher
+- (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x {}
+@end
+@interface PearWatched : NSObject
+@property int v;
+@end
+@implementation PearWatched
+@end
+@interface PearOwnInfo : NSObject {
+    void *info;
+}
+@property int v;
+@end
+@implementation PearOwnInfo
+- (void *)observationInfo { return info; }
+- (void)setObservationInfo:(void *)i { info = i; }
+@end
+@interface NSFormatter (PearParity)
+- (long long)_cacheGenerationCount;
+@end
+
+// what is written to stderr while an observed object goes away
+static NSString *endObserved(id o, NSString *key) {
+    PearWatcher *w = [[PearWatcher new] autorelease];
+    [o addObserver:w forKeyPath:key options:0 context:0];
+    char path[] = "/tmp/pear-fnd-kvo.XXXXXX";
+    int file = mkstemp(path), saved = dup(2);
+    dup2(file, 2);
+    NSString *raised = @"";
+    @try { [o release]; } @catch (NSException *e) { raised = e.name; }
+    dup2(saved, 2);
+    close(saved);
+    close(file);
+    NSString *written = [NSString stringWithContentsOfFile:[NSString stringWithUTF8String:path] encoding:NSUTF8StringEncoding error:NULL];
+    unlink(path);
+    return [NSString stringWithFormat:@"%@ warned %d", raised, [written rangeOfString:@"deallocated"].length != 0];
+}
+
+static void leftovers(void) {
+    @autoreleasepool {
+        S("observedEnd", endObserved([PearWatched new], @"v"));
+        S("observedDefaults", endObserved([[NSUserDefaults alloc] initWithSuiteName:@"pear.fnd.kvo"], @"k"));
+        S("observedOwnInfo", endObserved([PearOwnInfo new], @"v"));
+        for (NSString *name in [NSArray arrayWithObjects:@"NSNumberFormatter", @"NSDateFormatter", @"NSByteCountFormatter", @"NSFormatter", nil]) {
+            id f = [[NSClassFromString(name) new] autorelease];
+            long long a = [f _cacheGenerationCount];
+            if ([name isEqualToString:@"NSNumberFormatter"]) {
+                [f setMaximumFractionDigits:2];
+            } else if ([name isEqualToString:@"NSDateFormatter"]) {
+                [f setDateStyle:2];
+            }
+            line(name, [NSString stringWithFormat:@"%d %d %d", a > 0, a == -1, [f _cacheGenerationCount] != a]);
+        }
+        for (NSUInteger directory = 100; directory <= 101; directory++) {
+            for (NSUInteger domain = 1; domain <= 8; domain <<= 1) {
+                NSURL *u = [[NSFileManager defaultManager] URLForDirectory:directory inDomain:domain appropriateForURL:nil create:NO error:NULL];
+                line([NSString stringWithFormat:@"directory%lu.%lu", (unsigned long)directory, (unsigned long)domain], u.path);
+            }
+        }
+    }
+}
+
 int main(int argc, char **argv) {
     static const struct { const char *name; void (*run)(void); } sections[] = {
         {"strings", strings}, {"paths", paths}, {"numbers", numbers}, {"collections", collections}, {"errors", errors},
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
         {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing}, {"timers", timers}, {"attributedPrivate", attributedPrivate},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
-        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents}, {"searchPaths", searchPaths}, {"observed", observed}, {"markdown", markdown},
+        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents}, {"searchPaths", searchPaths}, {"observed", observed}, {"markdown", markdown}, {"leftovers", leftovers},
     };
     for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {
         if (argc < 2) {

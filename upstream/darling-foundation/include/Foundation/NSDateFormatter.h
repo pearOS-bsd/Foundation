@@ -19,6 +19,8 @@ typedef NS_ENUM(NSUInteger, NSDateFormatterBehavior) {
 
 @interface NSDateFormatter : NSFormatter
 {
+    // pearOS: how often the settings changed
+    long long _generation;
     NSMutableDictionary *_attributes;
     struct __CFDateFormatter *_formatter;
 }
