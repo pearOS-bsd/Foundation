@@ -516,7 +516,13 @@ static void handle_xpc_notification(xpc_object_t message) {
 	xpc_connection_send_message_with_reply(daemonConnection, message, replyQueue, ^(xpc_object_t reply) {
 		FCDebug(@"daemon replied to intent message with message: %@", xpc_nsdescription(reply));
 
-		if (xpc_get_type(reply) == XPC_TYPE_ERROR || xpc_dictionary_get_uint64(reply, DaemonIntentReplyResultKey) != DaemonIntentReplyResultOk) {
+		// Modified for pearOS: without a coordination daemon there is nobody to coordinate with, so access is granted.
+		if (xpc_get_type(reply) == XPC_TYPE_ERROR) {
+			complete(nil, ^{});
+			return;
+		}
+
+		if (xpc_dictionary_get_uint64(reply, DaemonIntentReplyResultKey) != DaemonIntentReplyResultOk) {
 			FCDebug(@"daemon indicated failure/denial to perform operation");
 			// TODO: more detailed errors
 			complete([NSError errorWithDomain: @"org.darlinghq.Foundation.FileCoordination" // bogus error domain

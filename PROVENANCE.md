@@ -65,3 +65,7 @@ Same tag (swift-6.3.3-RELEASE): `Sort/` holds `SortComparator.swift` (of `Source
 `AsyncMessage.swift`, `NotificationCenterMessage.swift` and `ActorQueueManager.swift`.  Changes, marked "pearOS": the
 blocks under `FOUNDATION_FRAMEWORK` are compiled, the private modules are left out and `os_log` / `Logger` calls are
 `NSLog`.  What they take from Foundation's private side is in `ours/port/swift/Notifications.swift`.
+
+## upstream/darling-foundation: file coordination
+`NSFileCoordinator.m`: when the coordination service does not exist (the XPC reply is an error), access is granted;
+before, every coordinated read and write failed.
