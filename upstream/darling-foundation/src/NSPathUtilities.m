@@ -505,7 +505,12 @@ NSString *NSUserName(void)
 
 NSString *NSFullUserName(void)
 {
-    // not exactly correct, but probably good enough
+    // pearOS: the account's full name (the GECOS field up to the first comma), the short name without one
+    struct passwd *entry = getpwuid(getuid());
+    if (entry != NULL && entry->pw_gecos != NULL && entry->pw_gecos[0] != 0 && entry->pw_gecos[0] != ',') {
+        NSString *full = [NSString stringWithUTF8String:entry->pw_gecos];
+        return [[full componentsSeparatedByString:@","] objectAtIndex:0];
+    }
     return (NSString *)CFGetUserName();
 }
 

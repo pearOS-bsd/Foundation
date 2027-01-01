@@ -429,6 +429,7 @@ func asynchronous() {
 }
 
 func predicates() {
+    S("predicates.fullUserName", NSFullUserName())
     let files: NSArray = [["type": "public.png"], ["type": "public.jpeg"]]
     for format in ["SUBQUERY(SELF, $f, $f.type UTI-CONFORMS-TO 'public.image').@count > 1", "SUBQUERY(SELF, $f, $f.type UTI-EQUALS 'public.png').@count == 1",
                    "ANY type uti-conforms-to 'public.data'"] {
