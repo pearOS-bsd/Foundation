@@ -94,6 +94,7 @@ typedef struct offsetDataStruct offsetDataStruct;
     id _replacementMap;
     CFMutableDictionaryRef _nameClassMap;
     CFMutableDictionaryRef _tmpRefObjMap;
+    unsigned int _currentUID;   // Modified for pearOS: -_currentUniqueIdentifier
     CFMutableDictionaryRef _refObjMap;
     int _genericKey;
     CFDataRef _data;

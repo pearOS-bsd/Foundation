@@ -777,6 +777,7 @@ static id _decodeObjectBinary(NSKeyedUnarchiver *unarchiver, NSUInteger uid1, NS
 
             NSCAssert(instance != nil, @"object was replaced as nil from awakeAfterUsingCoder:");
 
+            unarchiver->_currentUID = (unsigned int)uid1;
             if (unarchiver->_delegate != nil && [unarchiver->_delegate respondsToSelector:@selector(unarchiver:didDecodeObject:)])
             {
                 id delegateRes = [unarchiver->_delegate unarchiver: unarchiver didDecodeObject: instance];
@@ -952,6 +953,7 @@ static id _decodeObjectXML(NSKeyedUnarchiver *unarchiver, NSString *key)
         //     }
         // }
 
+        unarchiver->_currentUID = (unsigned int)uid;
         if (unarchiver->_delegate != nil && [unarchiver->_delegate respondsToSelector:@selector(unarchiver:didDecodeObject:)])
         {
             id delegateRes = [unarchiver->_delegate unarchiver: unarchiver didDecodeObject: instance];
@@ -1626,11 +1628,11 @@ static CFDictionaryValueCallBacks sNSCFDictionaryValueCallBacks = {
     return _decodeObject(self, freshGenericKey(self));
 }
 
+// Modified for pearOS: as macOS 26.7.2, the identifier of the last object that finished decoding, so inside
+// -unarchiver:didDecodeObject: the one of that object (NSPersistentUIManager asks for it).
 - (unsigned int)_currentUniqueIdentifier
 {
-#warning TODO
-    DEBUG_BREAK();
-    return 0;
+    return _currentUID;
 }
 
 - (id)_decodePropertyListForKey:(NSString *)key

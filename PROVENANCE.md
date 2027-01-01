@@ -112,3 +112,4 @@ Also taken for this: `Predicate/LocalizedString.swift`, and `PredicateExpression
 table measured on macOS 26.7.2) is built instead, so the trash (102) and the home folder (103) are there.
 `NSFileManager.m`: the trash comes from those paths; "/" has the home folder's trash (system and data volume are one
 volume group).
+`NSKeyedUnarchiver.m`, `NSKeyedArchiver.h`: `_currentUniqueIdentifier` as macOS (Terminal's nib loading).
