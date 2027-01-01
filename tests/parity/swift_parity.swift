@@ -306,9 +306,11 @@ func finder() {
             try container.encode(configuration + name)
         }
     }
-    let json = try! JSONEncoder().encode(Named("b"), configuration: "a")
-    S("finder.json.encode", String(data: json, encoding: .utf8))
-    S("finder.json.decode", try! JSONDecoder().decode(Named.self, from: json, configuration: "c").name)
+    if #available(macOS 14, *) {
+        let json = try! JSONEncoder().encode(Named("b"), configuration: "a")
+        S("finder.json.encode", String(data: json, encoding: .utf8))
+        S("finder.json.decode", try! JSONDecoder().decode(Named.self, from: json, configuration: "c").name)
+    }
     let archiver = NSKeyedArchiver(requiringSecureCoding: true)
     archiver.encode([NSString("a"), NSString("b")] as NSArray, forKey: "array")
     archiver.encode(["k": NSNumber(value: 1)] as NSDictionary, forKey: "dictionary")
