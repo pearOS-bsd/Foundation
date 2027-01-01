@@ -446,7 +446,7 @@ func markdownRuns(_ s: AttributedString) -> String {
         if let v = run.alternateDescription { parts.append("alt=\(v)") }
         if let v = run.languageIdentifier { parts.append("lang=\(v)") }
         if let v = run.inlinePresentationIntent { parts.append("inline=\(v.rawValue)") }
-        if let v = run.listItemDelimiter { parts.append("delimiter=\(v)") }
+        if #available(macOS 26.0, *), let v = run.listItemDelimiter { parts.append("delimiter=\(v)") }
         if let v = run.inflect { parts.append("inflect=\(v)") }
         if let v = run.morphology { parts.append("morphology=\(String(describing: v.number)) \(String(describing: v.partOfSpeech))") }
         if let v = run.presentationIntent { parts.append("block=\(v.debugDescription) count=\(v.count) valid=\(v.isValid) indent=\(v.indentationLevel)") }

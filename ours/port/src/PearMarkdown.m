@@ -23,6 +23,11 @@ typedef struct {
     NSError *error;
 } Walk;
 
+// NSAttributedString stops at a bad inline attribute; the Swift initializers go on without it
+static BOOL stopped(Walk *w) {
+    return w->error && !w->raw;
+}
+
 static NSString *string(const char *s) {
     return s ? [NSString stringWithUTF8String:s] : @"";
 }
@@ -242,7 +247,7 @@ static NSDictionary *extendedAttributes(Walk *w, const char *source) {
 }
 
 static void inlines(Walk *w, cmark_node *node, NSDictionary *block, NSUInteger intent) {
-    for (cmark_node *c = cmark_node_first_child(node); c; c = cmark_node_next(c)) {
+    for (cmark_node *c = cmark_node_first_child(node); c && !stopped(w); c = cmark_node_next(c)) {
         NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:block];
         const char *type = cmark_node_get_type_string(c);
         NSUInteger inner = intent;
@@ -427,7 +432,7 @@ static void blocks(Walk *w, cmark_node *node, NSPresentationIntent *parent, NSSt
     NSInteger ordinal = cmark_node_get_type(node) == CMARK_NODE_LIST && cmark_node_get_list_type(node) == CMARK_ORDERED_LIST
         ? cmark_node_get_list_start(node) : 1;
     NSInteger row = 0, column = 0;
-    for (cmark_node *c = cmark_node_first_child(node); c; c = cmark_node_next(c)) {
+    for (cmark_node *c = cmark_node_first_child(node); c && !stopped(w); c = cmark_node_next(c)) {
         const char *type = cmark_node_get_type_string(c);
         BOOL isRow = type && !strcmp(type, "table_row");
         block(w, c, parent, delimiter, isRow ? ++row : ordinal, column++);
@@ -482,7 +487,7 @@ static cmark_node *parse(const char *bytes, size_t length, int options, BOOL tab
     cmark_node *document = parse(data.bytes, data.length, w.inlineOnly ? CMARK_OPT_PRESERVE_WHITESPACE : CMARK_OPT_DEFAULT, !w.inlineOnly);
     if (w.inlineOnly) {
         // one paragraph without an intent
-        for (cmark_node *c = cmark_node_first_child(document); c; c = cmark_node_next(c)) {
+        for (cmark_node *c = cmark_node_first_child(document); c && !stopped(&w); c = cmark_node_next(c)) {
             inlines(&w, c, [NSDictionary dictionary], 0);
         }
     } else {
