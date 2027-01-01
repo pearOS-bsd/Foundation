@@ -11,7 +11,7 @@
 #import "NSTextCheckingResultCoding.h"
 #import <Foundation/NSCoder.h>
 
-@implementation NSReplacementCheckingResult
+@implementation NSSubstitutionCheckingResult
 
 + (BOOL)supportsSecureCoding
 {
@@ -76,7 +76,57 @@
 
 @end
 
+@implementation NSReplacementCheckingResult
+
+- (NSTextCheckingType)resultType
+{
+    return NSTextCheckingTypeReplacement;
+}
+
+@end
+
 @implementation NSCorrectionCheckingResult
+
++ (BOOL)supportsSecureCoding
+{
+    return YES;
+}
+
+- (id)initWithRange:(NSRange)range replacementString:(NSString *)replacementString alternativeStrings:(NSArray *)strings
+{
+    if ((self = [super initWithRange:range replacementString:replacementString]))
+        _alternativeStrings = [strings copy];
+    return self;
+}
+
+- (void)dealloc
+{
+    [_alternativeStrings release];
+    [super dealloc];
+}
+
+- (NSArray *)alternativeStrings
+{
+    return _alternativeStrings;
+}
+
+- (id)resultByAdjustingRangesWithOffset:(NSInteger)offset
+{
+    return [[[[self class] alloc] initWithRange:NSTextCheckingResultAdjustRange(self, _cmd, _range, offset) replacementString:_replacementString alternativeStrings:_alternativeStrings] autorelease];
+}
+
+- (void)encodeWithCoder:(NSCoder *)coder
+{
+    [super encodeWithCoder:coder];
+    [coder encodeObject:_alternativeStrings forKey:@"NSAlternativeStrings"];
+}
+
+- (id)initWithCoder:(NSCoder *)coder
+{
+    if ((self = [super initWithCoder:coder]))
+        _alternativeStrings = [[coder decodeObjectOfClasses:[NSSet setWithObjects:[NSArray class], [NSString class], nil] forKey:@"NSAlternativeStrings"] copy];
+    return self;
+}
 
 - (NSTextCheckingType)resultType
 {

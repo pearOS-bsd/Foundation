@@ -936,7 +936,7 @@ static UBool enumerateFindProgressCallback(const void *context, int64_t matchInd
 
 - (NSString *)description
 {  
-    return [NSString stringWithFormat:@"%@{pattern = %@}", [super description], _pattern];
+    return [NSString stringWithFormat:@"%@ %@ 0x%lx", [super description], _pattern, (unsigned long)[self options]];
 }
 
 @end

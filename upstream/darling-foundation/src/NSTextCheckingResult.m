@@ -19,6 +19,9 @@
 #import "NSObjectInternal.h"
 #import <Foundation/NSRegularExpression.h>
 #import <Foundation/NSException.h>
+#import <Foundation/NSDate.h>
+#import <Foundation/NSURL.h>
+#include <objc/runtime.h>
 
 @interface NSRegularExpression (NSNamedCaptureGroupLookup)
 - (NSUInteger)_captureGroupIndexWithName:(NSString *)name;
@@ -89,7 +92,12 @@ NSRange NSTextCheckingResultAdjustRange(NSTextCheckingResult *result, SEL select
 
 + (NSTextCheckingResult *)correctionCheckingResultWithRange:(NSRange)range replacementString:(NSString *)replacementString
 {
-    return [[[NSCorrectionCheckingResult alloc] initWithRange:range replacementString:replacementString] autorelease];
+    return [self correctionCheckingResultWithRange:range replacementString:replacementString alternativeStrings:nil];
+}
+
++ (NSTextCheckingResult *)correctionCheckingResultWithRange:(NSRange)range replacementString:(NSString *)replacementString alternativeStrings:(NSArray *)strings
+{
+    return [[[NSCorrectionCheckingResult alloc] initWithRange:range replacementString:replacementString alternativeStrings:strings] autorelease];
 }
 
 + (NSTextCheckingResult *)replacementCheckingResultWithRange:(NSRange)range replacementString:(NSString *)replacementString
@@ -166,6 +174,61 @@ NSRange NSTextCheckingResultAdjustRange(NSTextCheckingResult *result, SEL select
 
 // The properties of the other kinds of result are declared on NSTextCheckingResult itself. A result that is not of
 // their kind answers nil or zero, and has the one range that it covers.
+
+// pearOS: what the other kinds of result answer, asked of any result by AppKit's text checking
+- (NSArray *)alternativeStrings { return nil; }
+- (NSString *)leadingText { return nil; }
+- (NSString *)trailingText { return nil; }
+- (NSDate *)referenceDate { return nil; }
+- (BOOL)timeIsSignificant { return NO; }
+- (BOOL)timeIsApproximate { return NO; }
+- (BOOL)timeIsPast { return NO; }
+- (void *)underlyingResult { return NULL; }
+
+// moves the range in place
+- (BOOL)_adjustRangesWithOffset:(NSInteger)offset
+{
+    Ivar ivar = class_getInstanceVariable([self class], "_range");
+    if (!ivar)
+        return NO;
+    NSRange *range = (NSRange *)((char *)self + ivar_getOffset(ivar));
+    *range = NSTextCheckingResultAdjustRange(self, _cmd, *range, offset);
+    return YES;
+}
+
+- (NSString *)description
+{
+    NSString *more = nil;
+    switch (self.resultType)
+    {
+        case NSTextCheckingTypeReplacement:
+        case NSTextCheckingTypeDash:
+        case NSTextCheckingTypeQuote:
+            more = [NSString stringWithFormat:@"{%@}", self.replacementString];
+            break;
+        case NSTextCheckingTypeCorrection:
+            more = [NSString stringWithFormat:@"{%@}{%@}", self.replacementString, [self alternativeStrings]];
+            break;
+        case NSTextCheckingTypeLink:
+            more = [NSString stringWithFormat:@"{%@}", self.URL];
+            break;
+        case NSTextCheckingTypePhoneNumber:
+            more = [NSString stringWithFormat:@"{%@}", self.phoneNumber];
+            break;
+        case NSTextCheckingTypeOrthography:
+            more = [NSString stringWithFormat:@"{%@}", self.orthography];
+            break;
+        case NSTextCheckingTypeRegularExpression:
+            more = [NSString stringWithFormat:@"{%@}", self.regularExpression];
+            break;
+        case NSTextCheckingTypeDate:
+            more = [NSString stringWithFormat:@"{%@-%@}", self.date, [self.date dateByAddingTimeInterval:self.duration]];
+            break;
+        default:
+            more = @"";
+    }
+    return [NSString stringWithFormat:@"<%@: %p>%@%@", [self class], self, NSStringFromRange(self.range), more];
+}
 
 - (NSOrthography *)orthography
 {

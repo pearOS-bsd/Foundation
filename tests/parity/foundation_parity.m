@@ -2,6 +2,7 @@
 // The same program run with Apple's Foundation and with ours (DYLD_FRAMEWORK_PATH) prints one line per check;
 // run.py compares them.  Sections follow the usage ranking of tools/measure.  One section per process, so that a
 // crash loses only its own section.
+#include <objc/runtime.h>
 #import <Foundation/Foundation.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <dlfcn.h>
@@ -492,6 +493,62 @@ static void orthographies(void) {
     describeOrthography(@"default", [NSOrthography defaultOrthographyForLanguage:@"ru"]);
 }
 
+// the text checking results: kinds, descriptions, archives, moved ranges
+@interface NSTextCheckingResult (PearPrivate)
++ (id)correctionCheckingResultWithRange:(NSRange)r replacementString:(NSString *)s alternativeStrings:(NSArray *)a;
+- (NSArray *)alternativeStrings;
+- (BOOL)_adjustRangesWithOffset:(NSInteger)offset;
+- (BOOL)timeIsSignificant;
+@end
+
+static NSString *oneLine(id o) {
+    if (!o)
+        return @"(nil)";
+    NSString *s = [[o description] stringByReplacingOccurrencesOfString:@"\n" withString:@""];
+    s = [s stringByReplacingOccurrencesOfString:@"    " withString:@""];
+    return [[NSRegularExpression regularExpressionWithPattern:@"0x[0-9a-f]{6,}" options:0 error:NULL]
+        stringByReplacingMatchesInString:s options:0 range:NSMakeRange(0, s.length) withTemplate:@"P"];
+}
+
+static void textresults(void) {
+    NSRange g = NSMakeRange(1, 4), two[2] = {{1, 4}, {2, 1}};
+    NSArray *details = @[@{@"NSGrammarRange": [NSValue valueWithRange:NSMakeRange(2, 1)], @"NSGrammarUserDescription": @"u"}];
+    NSArray *all = @[
+        [NSTextCheckingResult orthographyCheckingResultWithRange:g orthography:[NSOrthography defaultOrthographyForLanguage:@"en"]],
+        [NSTextCheckingResult spellCheckingResultWithRange:g],
+        [NSTextCheckingResult grammarCheckingResultWithRange:g details:details],
+        [NSTextCheckingResult correctionCheckingResultWithRange:g replacementString:@"the" alternativeStrings:@[@"a", @"b"]],
+        [NSTextCheckingResult correctionCheckingResultWithRange:g replacementString:@"the"],
+        [NSTextCheckingResult replacementCheckingResultWithRange:g replacementString:@"the"],
+        [NSTextCheckingResult dashCheckingResultWithRange:g replacementString:@"-"],
+        [NSTextCheckingResult quoteCheckingResultWithRange:g replacementString:@"q"],
+        [NSTextCheckingResult linkCheckingResultWithRange:g URL:[NSURL URLWithString:@"http://a.b/c"]],
+        [NSTextCheckingResult addressCheckingResultWithRange:g components:@{@"City": @"x"}],
+        [NSTextCheckingResult transitInformationCheckingResultWithRange:g components:@{@"Airline": @"x"}],
+        [NSTextCheckingResult phoneNumberCheckingResultWithRange:g phoneNumber:@"123"],
+        [NSTextCheckingResult dateCheckingResultWithRange:g date:[NSDate dateWithTimeIntervalSinceReferenceDate:1000]
+                                                 timeZone:[NSTimeZone timeZoneWithName:@"Europe/Bucharest"] duration:60],
+        [NSTextCheckingResult regularExpressionCheckingResultWithRanges:two count:2
+            regularExpression:[NSRegularExpression regularExpressionWithPattern:@"a(b)" options:0 error:NULL]],
+    ];
+    int i = 0;
+    for (NSTextCheckingResult *r in all) {
+        NSString *name = [NSString stringWithFormat:@"r%d", i++];
+        NSMutableString *chain = [NSMutableString string];
+        for (Class c = [r class]; c != [NSObject class]; c = class_getSuperclass(c))
+            [chain appendFormat:@"%s ", class_getName(c)];
+        NSTextCheckingResult *moved = [r resultByAdjustingRangesWithOffset:3];
+        NSData *data = [NSKeyedArchiver archivedDataWithRootObject:r requiringSecureCoding:YES error:NULL];
+        NSTextCheckingResult *back = data ? [NSKeyedUnarchiver unarchivedObjectOfClass:[NSTextCheckingResult class] fromData:data error:NULL] : nil;
+        line(name, [NSString stringWithFormat:@"%@| %llu %@ %@ %@ %d | %@ | %@", chain, r.resultType, oneLine(r),
+                    NSStringFromRange(moved.range), oneLine([r alternativeStrings]), [r timeIsSignificant], oneLine(back),
+                    oneLine(back.grammarDetails)]);
+    }
+    NSTextCheckingResult *spell = [NSTextCheckingResult spellCheckingResultWithRange:g];
+    BOOL did = [spell _adjustRangesWithOffset:2];
+    line(@"inPlace", [NSString stringWithFormat:@"%d %@", did, NSStringFromRange(spell.range)]);
+}
+
 // extension discovery: an extension point nothing provides
 @interface NSExtension : NSObject
 + (id)beginMatchingExtensionsWithAttributes:(NSDictionary *)attributes completion:(void (^)(NSArray *, NSError *))completion;
@@ -822,7 +879,7 @@ int main(int argc, char **argv) {
     static const struct { const char *name; void (*run)(void); } sections[] = {
         {"strings", strings}, {"paths", paths}, {"numbers", numbers}, {"collections", collections}, {"errors", errors},
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
-        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies},
+        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
         {"categories", categories}, {"orthography", orthography}, {"xpccoder", xpccoder},
     };
