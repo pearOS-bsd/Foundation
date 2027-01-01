@@ -135,3 +135,7 @@ the Foundation scope, whose types are ours (`ours/port/swift/Markdown.swift`).
 with its own observation info accessors raises.  `NSNumberFormatter.m`, `NSDateFormatter.m` and their headers:
 `_cacheGenerationCount` counts the settings changes.  `NSFileManager.m`: `URLForDirectory:` of all applications and
 all libraries in the system domain.
+
+## upstream/darling-foundation: NSByteCountFormatter coding
+`NSByteCountFormatter.m`: `initWithCoder:` / `encodeWithCoder:` with macOS's keys (Disk Utility's capacity box, a
+formatter from its nib).

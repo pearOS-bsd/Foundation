@@ -1270,6 +1270,21 @@ static NSString *endObserved(id o, NSString *key) {
 
 static void leftovers(void) {
     @autoreleasepool {
+        NSByteCountFormatter *bytes = [[NSByteCountFormatter new] autorelease];
+        for (int i = 0; i < 2; i++) {
+            NSData *data = [NSKeyedArchiver archivedDataWithRootObject:bytes requiringSecureCoding:NO error:NULL];
+            NSByteCountFormatter *back = [NSKeyedUnarchiver unarchiveObjectWithData:data];
+            line([NSString stringWithFormat:@"byteArchive%d", i], [NSString stringWithFormat:@"%@ %lu %ld %d%d%d%d%d%d %ld", [back stringFromByteCount:1234567],
+                (unsigned long)back.allowedUnits, (long)back.countStyle, back.allowsNonnumericFormatting, back.includesUnit, back.includesCount,
+                back.includesActualByteCount, back.isAdaptive, back.zeroPadsFractionDigits, (long)back.formattingContext]);
+            bytes.allowedUnits = 4;
+            bytes.countStyle = 2;
+            bytes.allowsNonnumericFormatting = NO;
+            bytes.includesActualByteCount = YES;
+            bytes.zeroPadsFractionDigits = YES;
+            bytes.adaptive = NO;
+            bytes.formattingContext = 4;
+        }
         S("observedEnd", endObserved([PearWatched new], @"v"));
         S("observedDefaults", endObserved([[NSUserDefaults alloc] initWithSuiteName:@"pear.fnd.kvo"], @"k"));
         S("observedOwnInfo", endObserved([PearOwnInfo new], @"v"));
