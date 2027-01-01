@@ -87,11 +87,9 @@ static void add(const char *name, SEL sel, IMP imp, const char *types) {
 __attribute__((constructor)) static void addCoreFoundationMethods(void) {
     SEL target = @selector(initWithFireDate:interval:target:selector:userInfo:repeats:);
     SEL block = @selector(initWithFireDate:interval:repeats:block:);
-    for (int i = 0; i < 2; i++) {
-        const char *name = i ? "__NSCFTimer" : "NSTimer";
-        add(name, target, (IMP)initWithTarget, "@@:@d@:@c");
-        add(name, block, (IMP)initWithBlock, "@@:@dc@?");
-    }
+    // NSTimer has abstract ones of these, which __NSCFTimer would inherit: they are replaced, not added to
+    class_replaceMethod(objc_lookUpClass("NSTimer"), target, (IMP)initWithTarget, "@@:@d@:@c");
+    class_replaceMethod(objc_lookUpClass("NSTimer"), block, (IMP)initWithBlock, "@@:@dc@?");
     add("NSInvocation", @selector(initWithMethodSignature:), (IMP)initWithSignature, "@@:@");
 }
 

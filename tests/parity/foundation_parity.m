@@ -641,6 +641,36 @@ static void attributedPrivate(void) {
     line(@"weakly", runs(a));
 }
 
+// timers made with a target, a block and an invocation, fired by the run loop
+@interface PearTimed : NSObject {
+@public
+    int fired;
+}
+- (void)fire:(NSTimer *)timer;
+@end
+@implementation PearTimed
+- (void)fire:(NSTimer *)timer { fired++; }
+@end
+
+static void timers(void) {
+    PearTimed *o = [PearTimed new];
+    __block int blocks = 0;
+    @try {
+        NSTimer *scheduled = [NSTimer scheduledTimerWithTimeInterval:0.01 target:o selector:@selector(fire:) userInfo:@"i" repeats:NO];
+        line(@"scheduled", [NSString stringWithFormat:@"%s %d %@ %g", object_getClassName(scheduled), scheduled.isValid,
+                            scheduled.userInfo, scheduled.timeInterval]);
+        NSTimer *later = [NSTimer timerWithTimeInterval:0.01 target:o selector:@selector(fire:) userInfo:nil repeats:NO];
+        [[NSRunLoop currentRunLoop] addTimer:later forMode:NSDefaultRunLoopMode];
+        [NSTimer scheduledTimerWithTimeInterval:0.01 repeats:NO block:^(NSTimer *t) { blocks++; }];
+        line(@"nilTarget", [NSString stringWithFormat:@"%d", [NSTimer timerWithTimeInterval:1 target:nil selector:@selector(fire:)
+                                                                                   userInfo:nil repeats:NO] != nil]);
+        [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+        line(@"fired", [NSString stringWithFormat:@"%d %d %d", o->fired, blocks, scheduled.isValid]);
+    } @catch (NSException *e) {
+        line(@"raised", e.name);
+    }
+}
+
 // extension discovery: an extension point nothing provides
 @interface NSExtension : NSObject
 + (id)beginMatchingExtensionsWithAttributes:(NSDictionary *)attributes completion:(void (^)(NSArray *, NSError *))completion;
@@ -971,7 +1001,7 @@ int main(int argc, char **argv) {
     static const struct { const char *name; void (*run)(void); } sections[] = {
         {"strings", strings}, {"paths", paths}, {"numbers", numbers}, {"collections", collections}, {"errors", errors},
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
-        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing}, {"attributedPrivate", attributedPrivate},
+        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing}, {"timers", timers}, {"attributedPrivate", attributedPrivate},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
         {"categories", categories}, {"orthography", orthography}, {"xpccoder", xpccoder},
     };
