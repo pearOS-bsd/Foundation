@@ -41,7 +41,8 @@ jobs:
           tar -C ../cfn -xf ../cfn/framework.tar
           cfn="$PWD/../cfn/CFNetwork.framework/Versions/A/CFNetwork"
           python3 tools/build.py ../out --incremental --cf "$(find "$PWD/../cf" -type f -name 'CoreFoundation*' | head -1)" --deps "$PWD/../deps" -j 4 --reexport CFNetwork="$cfn"
-          dyld_info -exports ../out/Foundation.framework/Versions/C/Foundation | grep -q 'NSURLSession$' || nm -m ../out/Foundation.framework/Versions/C/Foundation | grep -q 'NSURLSession$'
+          { dyld_info -exports ../out/Foundation.framework/Versions/C/Foundation; nm -m ../out/Foundation.framework/Versions/C/Foundation; } > exports.txt
+          grep -E 'OBJC_CLASS_._NSURLSession([^A-Za-z]|$)' exports.txt
           tar -C ../out -czf Foundation-reexport.tar.gz Foundation.framework
       - uses: actions/upload-artifact@v4
         with:
