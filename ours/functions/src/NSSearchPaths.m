@@ -8,6 +8,8 @@
 #include "pear_rename.h"
 #include "NSSearchPathTable.inc"
 
+NSString *NSHomeDirectory(void); /* in NSPaths.m; the prefixed name in the differential build */
+
 static NSString *pfStr(const char *s) { return s ? [NSString stringWithUTF8String:s] : nil; }
 
 static void pfAdd(NSMutableArray *out, const char *const *list, const char *filter, BOOL expand, BOOL reversed, BOOL dedupe) {  /* reversed == the 0x10 user bit: also expanded early */
@@ -42,7 +44,7 @@ static void pfAdd(NSMutableArray *out, const char *const *list, const char *filt
  * unless 0x400 already put it first.  NSAllDomainsMask (0xffff) has all of them. */
 NSArray<NSString *> *NSSearchPathForDirectoriesInDomains(NSSearchPathDirectory dir, NSSearchPathDomainMask mask, BOOL expandTilde) {
     NSMutableArray *out = [NSMutableArray array];
-    BOOL expand = expandTilde; (void)expand;
+    const PFSearchRow *row = NULL;
     for (size_t i = 0; i < sizeof kSearchRows / sizeof *kSearchRows; i++) {
         const PFSearchRow *r = &kSearchRows[i];
         if (r->dir != (int)dir) continue;
@@ -57,17 +59,7 @@ NSArray<NSString *> *NSSearchPathForDirectoriesInDomains(NSSearchPathDirectory d
             pfAdd(out, r->system, "!/Cryptexes/", expandTilde, NO, dd);
             if (!(mask & 0x400)) pfAdd(out, r->system, "/System/Cryptexes/App/", expandTilde, NO, dd);
         }
-        /* bit 16: the user's paths under the account's home, whatever home is in use */
-        if (mask & 0x10000) {
-            struct passwd *pw = getpwuid(getuid());
-            NSString *home = pw ? pfStr(pw->pw_dir) : nil;
-            NSUInteger at = (mask & 1) && out.count ? 1 : 0;
-            for (size_t k = 0; r->user[k]; k++) {
-                NSString *p = pfStr(r->user[k]);
-                if (expandTilde && home && [p hasPrefix:@"~"]) p = [home stringByAppendingString:[p substringFromIndex:1]];
-                if (![out containsObject:p]) [out insertObject:p atIndex:at];
-            }
-        }
+        row = r;
         break;
     }
     if (expandTilde) {
@@ -78,6 +70,17 @@ NSArray<NSString *> *NSSearchPathForDirectoriesInDomains(NSSearchPathDirectory d
                 if (!home) home = NSHomeDirectory();
                 out[i] = [home stringByAppendingString:[p substringFromIndex:1]];
             }
+        }
+    }
+    /* bit 16: the user's paths under the account's home, whatever home is in use; compared after "~" is expanded */
+    if (row && (mask & 0x10000)) {
+        struct passwd *pw = getpwuid(getuid());
+        NSString *home = pw ? pfStr(pw->pw_dir) : nil;
+        NSUInteger at = (mask & 1) && out.count ? 1 : 0;
+        for (size_t k = 0; row->user[k]; k++) {
+            NSString *p = pfStr(row->user[k]);
+            if (expandTilde && home && [p hasPrefix:@"~"]) p = [home stringByAppendingString:[p substringFromIndex:1]];
+            if (![out containsObject:p]) [out insertObject:p atIndex:at];
         }
     }
     return out;
