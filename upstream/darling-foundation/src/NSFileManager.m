@@ -826,7 +826,10 @@ static NSString *_NSTrashPathForItem(NSString *item, BOOL create, int *outErrno)
         return nil;
     }
     if (item == nil || (statfs([home fileSystemRepresentation], &homeVolume) == 0
-        && memcmp(&itemVolume.f_fsid, &homeVolume.f_fsid, sizeof(fsid_t)) == 0))
+        && (memcmp(&itemVolume.f_fsid, &homeVolume.f_fsid, sizeof(fsid_t)) == 0
+            // Modified for pearOS: the sealed system volume and the data volume are one volume group (firmlinks),
+            // so "/" has the home folder's trash, as on macOS.
+            || (strcmp(itemVolume.f_mntonname, "/") == 0 && strcmp(homeVolume.f_mntonname, "/System/Volumes/Data") == 0))))
     {
         NSString *trash = [home stringByAppendingPathComponent:@".Trash"];
         if (create && mkdir([trash fileSystemRepresentation], 0700) != 0 && errno != EEXIST)
@@ -885,14 +888,7 @@ static NSError *_NSTrashUnavailableError(int err, NSURL *item)
 }
 
 - (NSArray *)URLsForDirectory:(NSSearchPathDirectory)directory inDomains:(NSSearchPathDomainMask)domainMask {
-    if (directory == NSTrashDirectory)
-    {
-        if (!(domainMask & NSUserDomainMask))
-        {
-            return [NSArray array];
-        }
-        return [NSArray arrayWithObjects:(id[]){ [NSURL fileURLWithPath:[_NSAccountHomeDirectory() stringByAppendingPathComponent:@".Trash"] isDirectory:YES] } count:1];
-    }
+    // Modified for pearOS: the trash comes from the search paths, as on macOS.
     NSArray *pathsForDirectory = NSSearchPathForDirectoriesInDomains(directory, domainMask, YES);
     NSMutableArray *urls = [NSMutableArray arrayWithCapacity:[pathsForDirectory count]];
 
@@ -1014,12 +1010,12 @@ static NSURL *_NSItemReplacementDirectoryForItem(NSURL *item, NSError **error)
     if (directory == NSTrashDirectory)
     {
         int err;
-        NSString *trash = (domain & NSUserDomainMask) ? _NSTrashPathForItem(url.isFileURL ? url.path : nil, shouldCreate, &err) : nil;
+        NSString *trash = (domain & (NSUserDomainMask | NSLocalDomainMask | 0x10000)) ? _NSTrashPathForItem(url.isFileURL ? url.path : nil, shouldCreate, &err) : nil;
         if (trash == nil)
         {
             if (error)
             {
-                *error = _NSTrashUnavailableError((domain & NSUserDomainMask) ? err : EINVAL, url);
+                *error = _NSTrashUnavailableError((domain & (NSUserDomainMask | NSLocalDomainMask | 0x10000)) ? err : EINVAL, url);
             }
             return nil;
         }

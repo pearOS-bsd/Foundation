@@ -243,12 +243,14 @@ def main():
     sources += [os.path.join(HERE, "upstream", "darling-corefoundation", f)
                 for f in ("NSError.m", "NSCharacterSet.m", "NSSharedKeyDictionary.m")]
     sources.append(os.path.join(HERE, "ours", "classes", "src", "NSPropertyListSerialization.m"))
+    sources.append(os.path.join(HERE, "ours", "functions", "src", "NSSearchPaths.m"))
     flags = ["-arch", "x86_64", "-mmacosx-version-min=13.0", "-fno-objc-arc", "-fblocks", "-fobjc-exceptions", "-O2", "-g",
              "-DNSBUILDINGFOUNDATION=1", "-DINCLUDE_OBJC", "-DDEPLOYMENT_TARGET_MACOSX=1",
              "-D__CONSTANT_CFSTRINGS__=1", "-DOBJC_OLD_DISPATCH_PROTOTYPES=1", "-DDARLING=1", "-w", "-Wno-int-conversion"]
     for d in [os.path.join(PORT, "include"), os.path.join(DARLING, "include"), os.path.join(DARLING, "include", "Foundation"),
               os.path.join(DARLING, "src"), os.path.join(DARLING, "internal_include"),
-              os.path.join(HERE, "ours", "classes", "include")] + incs:
+              os.path.join(HERE, "ours", "classes", "include"),
+              os.path.join(HERE, "ours", "functions", "include")] + incs:
         flags += ["-I", d]
     flags += ["-idirafter", os.path.join(sdk, "usr/include/xpc"),
               "-iframework", os.path.join(sdk, "System/Library/Frameworks/Carbon.framework/Frameworks")]

@@ -106,3 +106,9 @@ Also taken for this: `Predicate/LocalizedString.swift`, and `PredicateExpression
 `NSPredicateOperator.m`, `NSPredicateLexer.lm`, `NSPredicateParser.ym` (generated files rebuilt with bison 3.8.2 and flex
 2.6.4): the operators `UTI-EQUALS` (1100) and `UTI-CONFORMS-TO` (1101); the operator class is ours
 (`ours/port/src/NSUTIPredicateOperator.m`).  `NSPathUtilities.m`: `NSFullUserName` is the account's GECOS name.
+
+## upstream/darling-foundation: search paths and the trash
+`NSPathUtilities.m`: `NSSearchPathForDirectoriesInDomains` removed; ours (`ours/functions/src/NSSearchPaths.m`, the
+table measured on macOS 26.7.2) is built instead, so the trash (102) and the home folder (103) are there.
+`NSFileManager.m`: the trash comes from those paths; "/" has the home folder's trash (system and data volume are one
+volume group).

@@ -1069,6 +1069,27 @@ static void finderSymbols(void) {
     }
 }
 
+// the search path directories and the trash, which Finder asks for by number: 102 is the trash, 103 the home folder
+static void searchPaths(void) {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSSearchPathDirectory dirs[] = { NSApplicationDirectory, NSLibraryDirectory, NSCoreServiceDirectory, NSCachesDirectory,
+                                     (NSSearchPathDirectory)100, (NSSearchPathDirectory)101, NSTrashDirectory, (NSSearchPathDirectory)103 };
+    NSUInteger masks[] = { 1, 2, 8, 0xffff, 0x10000 };
+    for (unsigned d = 0; d < sizeof dirs / sizeof *dirs; d++) {
+        for (unsigned m = 0; m < sizeof masks / sizeof *masks; m++) {
+            NSString *name = [NSString stringWithFormat:@"paths.%lu.%lx", (unsigned long)dirs[d], (unsigned long)masks[m]];
+            line(name, [NSSearchPathForDirectoriesInDomains(dirs[d], masks[m], YES) componentsJoinedByString:@"|"]);
+        }
+    }
+    for (NSString *p in @[ @"/", @"/Applications", NSHomeDirectory(), @"/nonexistent/x" ]) {
+        NSError *e = nil;
+        NSURL *u = [fm URLForDirectory:NSTrashDirectory inDomain:NSUserDomainMask appropriateForURL:[NSURL fileURLWithPath:p]
+                                create:NO error:&e];
+        line([@"trash for " stringByAppendingString:[p isEqual:NSHomeDirectory()] ? @"home" : p],
+             u ? u.path : [NSString stringWithFormat:@"%@ %ld", e.domain, (long)e.code]);
+    }
+}
+
 // where the classes of this process come from, so that a run that silently used Apple's is noticed
 static void origin(void) {
     Dl_info di;
@@ -1083,7 +1104,7 @@ int main(int argc, char **argv) {
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
         {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing}, {"timers", timers}, {"attributedPrivate", attributedPrivate},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
-        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents},
+        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents}, {"searchPaths", searchPaths},
     };
     for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {
         if (argc < 2) {
