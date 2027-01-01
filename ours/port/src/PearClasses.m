@@ -12,11 +12,6 @@
 @implementation NSObservationSource
 @end
 
-@interface NSCompletionCheckingResult : NSTextCheckingResult
-@end
-@implementation NSCompletionCheckingResult
-@end
-
 // The concrete mutable attributed string UIFoundation's text storage is built on: the primitives, over one of
 // CoreFoundation's.  A subclass overrides them and calls through.  Every change is told to edited:range:changeInLength:
 // as on macOS (mask 1: attributes, 2: characters, both for an attributed replacement): it does nothing here, and

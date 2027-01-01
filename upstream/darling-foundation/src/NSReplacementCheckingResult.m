@@ -76,6 +76,15 @@
 
 @end
 
+@implementation NSCompletionCheckingResult
+
+- (NSTextCheckingType)resultType
+{
+    return (NSTextCheckingType)(1 << 13);
+}
+
+@end
+
 @implementation NSReplacementCheckingResult
 
 - (NSTextCheckingType)resultType

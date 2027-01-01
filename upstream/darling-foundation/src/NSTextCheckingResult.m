@@ -204,6 +204,7 @@ NSRange NSTextCheckingResultAdjustRange(NSTextCheckingResult *result, SEL select
         case NSTextCheckingTypeReplacement:
         case NSTextCheckingTypeDash:
         case NSTextCheckingTypeQuote:
+        case 1 << 13: // completion
             more = [NSString stringWithFormat:@"{%@}", self.replacementString];
             break;
         case NSTextCheckingTypeCorrection:

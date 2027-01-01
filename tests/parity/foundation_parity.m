@@ -499,6 +499,7 @@ static void orthographies(void) {
 - (NSArray *)alternativeStrings;
 - (BOOL)_adjustRangesWithOffset:(NSInteger)offset;
 - (BOOL)timeIsSignificant;
+- (id)initWithRange:(NSRange)range replacementString:(NSString *)string;
 @end
 
 static NSString *oneLine(id o) {
@@ -544,6 +545,10 @@ static void textresults(void) {
                     NSStringFromRange(moved.range), oneLine([r alternativeStrings]), [r timeIsSignificant], oneLine(back),
                     oneLine(back.grammarDetails)]);
     }
+    NSTextCheckingResult *completion = [[NSClassFromString(@"NSCompletionCheckingResult") alloc] initWithRange:g replacementString:@"x"];
+    NSData *packed = [NSKeyedArchiver archivedDataWithRootObject:completion requiringSecureCoding:YES error:NULL];
+    line(@"completion", [NSString stringWithFormat:@"%llu %@ %@", completion.resultType, oneLine(completion),
+                        oneLine([NSKeyedUnarchiver unarchivedObjectOfClass:[NSTextCheckingResult class] fromData:packed error:NULL])]);
     NSTextCheckingResult *spell = [NSTextCheckingResult spellCheckingResultWithRange:g];
     BOOL did = [spell _adjustRangesWithOffset:2];
     line(@"inPlace", [NSString stringWithFormat:@"%d %@", did, NSStringFromRange(spell.range)]);

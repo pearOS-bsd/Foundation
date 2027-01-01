@@ -21,6 +21,9 @@
 @end
 
 
+@interface NSCompletionCheckingResult : NSSubstitutionCheckingResult
+@end
+
 @interface NSReplacementCheckingResult : NSSubstitutionCheckingResult
 @end
 
