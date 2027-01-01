@@ -49,6 +49,15 @@ static NSObject *standardLock;
     }
 }
 
+// Finder puts its own subclass here
++ (void)setStandardUserDefaults:(NSUserDefaults *)defaults {
+    @synchronized(standardLock) {
+        [defaults retain];
+        [standard release];
+        standard = defaults;
+    }
+}
+
 + (void)resetStandardUserDefaults {
     @synchronized(standardLock) {
         [standard synchronize];
@@ -231,9 +240,7 @@ static NSObject *standardLock;
 }
 
 - (void)setVolatileDomain:(NSDictionary *)domain forName:(NSString *)domainName {
-    if ([[self volatileDomainNames] containsObject:domainName]) {
-        [NSException raise:NSInvalidArgumentException format:@"*** -[%@ setVolatileDomain:forName:]: A volatile domain with the name %@ already exists", [self class], domainName];
-    }
+    // macOS 26.7.2 replaces a domain that is there already (Finder sets NSArgumentDomain again)
     _CFXPreferencesReplaceValuesInNamedVolatileSource((CFStringRef)domainName, (CFDictionaryRef)domain);
 }
 

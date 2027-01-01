@@ -1026,6 +1026,22 @@ static void documents(void) {
     BOOL (*versions)(id, SEL, id, id *, id *) = (void *)objc_msgSend;
     SEL permanent = sel_registerName("_permanentVersionStorageSupportedForURL:temporaryStorageIdentifier:error:");
     line(@"versions.supported", @(versions([NSFileVersion class], permanent, url, NULL, NULL)));
+
+    NSUserDefaults *defaults = [[[NSUserDefaults alloc] init] autorelease];
+    for (NSString *value in @[@"first", @"second"]) {
+        [defaults setVolatileDomain:@{@"PearVolatile" : value} forName:@"pear.parity.volatile"];
+        line(@"defaults.volatile", [defaults volatileDomainForName:@"pear.parity.volatile"][@"PearVolatile"]);
+    }
+    [defaults removeVolatileDomainForName:@"pear.parity.volatile"];
+
+    // Finder: every volume on the physical disk of the startup volume
+    id (*disks)(id, SEL, id, NSError **) = (void *)objc_msgSend;
+    SEL matching = sel_registerName("_mountedVolumeURLsWithPhysicalDisksMatchingVolumeAtURL:error:");
+    NSError *error = nil;
+    NSArray *volumes = disks(NSFileManager.defaultManager, matching, [NSURL fileURLWithPath:@"/"], &error);
+    line(@"volumes.samedisk", join([[volumes valueForKey:@"path"] sortedArrayUsingSelector:@selector(compare:)]));
+    volumes = disks(NSFileManager.defaultManager, matching, [NSURL fileURLWithPath:@"/dev"], &error);
+    line(@"volumes.devfs", [NSString stringWithFormat:@"%lu %@ %ld", (unsigned long)volumes.count, error.domain, (long)error.code]);
 }
 
 // where the classes of this process come from, so that a run that silently used Apple's is noticed
