@@ -75,6 +75,9 @@ static NSString * const NSContainsSymbol = @"CONTAINS";
             return [[NSBetweenPredicateOperator alloc] initWithOperatorType:type modifier:modifier options:options];
         case NSTokenMatchingPredicateOperatorType:
             return [[NSTokenMatchingPredicateOperator alloc] initWithOperatorType:type modifier:modifier variant:options];
+        case 1100: // pearOS: UTI-EQUALS and UTI-CONFORMS-TO (ours/port/src/NSUTIPredicateOperator.m)
+        case 1101:
+            return [[NSClassFromString(@"NSUTIPredicateOperator") alloc] initWithOperatorType:type modifier:modifier];
         case NSCustomSelectorPredicateOperatorType:
         default:
             [NSException raise:NSInternalInconsistencyException format:@"Bad predicate operator type: %ld", (long)type];

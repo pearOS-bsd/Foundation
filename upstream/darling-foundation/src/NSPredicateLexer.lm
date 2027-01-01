@@ -79,6 +79,8 @@ NOT                |
 BETWEEN            { return BETWEEN; }
 
 CONTAINS           { return CONTAINS; }
+UTI-CONFORMS-TO    { return UTI_CONFORMS_TO; } /* pearOS */
+UTI-EQUALS         { return UTI_EQUALS; }
 IN                 { return IN; }
 
 BEGINSWITH         { return BEGINS_WITH; }

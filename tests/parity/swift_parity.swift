@@ -428,11 +428,20 @@ func asynchronous() {
     try? FileManager.default.removeItem(atPath: path)
 }
 
-let sections: [String: () -> Void] = ["asynchronous": asynchronous, "formats": formats, "finder": finder, "applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
+func predicates() {
+    let files: NSArray = [["type": "public.png"], ["type": "public.jpeg"]]
+    for format in ["SUBQUERY(SELF, $f, $f.type UTI-CONFORMS-TO 'public.image').@count > 1", "SUBQUERY(SELF, $f, $f.type UTI-EQUALS 'public.png').@count == 1",
+                   "ANY type uti-conforms-to 'public.data'"] {
+        let predicate = NSPredicate(format: format)
+        S("predicates.\(format)", "\(predicate.predicateFormat) \(predicate.evaluate(with: files))")
+    }
+}
+
+let sections: [String: () -> Void] = ["predicates": predicates, "asynchronous": asynchronous, "formats": formats, "finder": finder, "applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
                                       "system": system, "modern": modern,
                                       "attributed": attributed, "resources": resources]
 if CommandLine.arguments.count < 2 {
-    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications", "finder", "formats", "asynchronous"].joined(separator: " "))
+    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications", "finder", "formats", "asynchronous", "predicates"].joined(separator: " "))
 } else {
     // where Foundation came from, on stderr as foundation_parity does
     let image = String(cString: class_getImageName(Bundle.self)!)

@@ -182,6 +182,8 @@
 %token BETWEEN
 
 %token CONTAINS
+%token UTI_CONFORMS_TO /* pearOS */
+%token UTI_EQUALS
 %token IN
 
 %token BEGINS_WITH
@@ -269,6 +271,8 @@ OperatorType:
 | ENDS_WITH             { $$ = NSEndsWithPredicateOperatorType; }
 | LIKE                  { $$ = NSLikePredicateOperatorType; }
 | MATCHES               { $$ = NSMatchesPredicateOperatorType; }
+| UTI_EQUALS            { $$ = (NSPredicateOperatorType)1100; } /* pearOS */
+| UTI_CONFORMS_TO       { $$ = (NSPredicateOperatorType)1101; }
 
 Expression:
   BinaryExpression                        { $$ = $1; }
