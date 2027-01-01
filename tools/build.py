@@ -135,7 +135,7 @@ def system_overlay(out, sdk):
     return obj
 
 
-def swift_overlay(out, sdk, incremental, combine):
+def swift_overlay(out, sdk, incremental, combine, deps):
     """Objects of the Swift overlay and the flags that link them."""
     obj = os.path.join(out, "obj", "overlay-combine.swift.o" if combine else "overlay.swift.o")
     sources = sorted(os.path.join(OVERLAY, f) for f in os.listdir(OVERLAY)
@@ -151,6 +151,9 @@ def swift_overlay(out, sdk, incremental, combine):
                "-enable-library-evolution", "-parse-as-library", "-swift-version", "5", "-suppress-warnings",
                "-module-name", "Foundation", "-package-name", "Foundation", "-module-link-name", "swiftFoundation", "-autolink-force-load",
                "-module-cache-path", os.path.join(out, "modules"), "-I", shims, "-I", ropedir, "-c", "-o", obj]
+        # the format styles call ICU's C functions through swift-foundation-icu's module map (unrenamed symbols: libicucore)
+        icu = os.path.join(deps, "CoreFoundation", "upstream", "swift-foundation-icu", "include")
+        cmd += ["-I", os.path.join(icu, "_foundation_unicode"), "-Xcc", "-I" + icu]
         cmd += ["-D", "PEAR_COMBINE"] if combine else []
         r = subprocess.run(cmd + sources, capture_output=True, text=True)
         with open(os.path.join(out, "log", "overlay.swift.log"), "w") as f:
@@ -280,7 +283,7 @@ def main():
                          (os.path.join(out, "Foundation.framework", "Foundation"), "Versions/C/Foundation")):
         if not os.path.islink(link):
             os.symlink(target, link)
-    swift_objs, swift_link = ([], []) if a.no_swift else swift_overlay(out, sdk, a.incremental, a.combine)
+    swift_objs, swift_link = ([], []) if a.no_swift else swift_overlay(out, sdk, a.incremental, a.combine, os.path.abspath(a.deps))
     cmd = ["clang", "-dynamiclib", "-arch", "x86_64", "-mmacosx-version-min=13.0", "-nostdlib", "-o", os.path.join(fdir, "Foundation"),
            "-install_name", "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
            "-compatibility_version", "300", "-current_version", "4040",

@@ -23,6 +23,9 @@ public struct DateComponents : ReferenceConvertible, Hashable, Equatable, _Mutab
     public typealias ReferenceType = NSDateComponents
     
     internal var _handle: _MutableHandle<NSDateComponents>
+    // Modified for pearOS: NSDateComponents of pearOS's Foundation has neither
+    public var dayOfYear: Int?
+    public var isRepeatedDay: Bool?
 
     /// Initialize a `DateComponents`, optionally specifying values for its fields.
     public init(calendar: Calendar? = nil,

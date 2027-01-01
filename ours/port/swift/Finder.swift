@@ -119,20 +119,6 @@ extension URLSession {
     }
 }
 
-// MARK: - formatted
-
-extension BinaryInteger {
-    public func formatted<S: FormatStyle>(_ format: S) -> S.FormatOutput where S.FormatInput: BinaryInteger {
-        format.format(S.FormatInput(self))
-    }
-}
-
-extension Range where Bound == Date {
-    public func formatted<S: FormatStyle>(_ style: S) -> S.FormatOutput where S.FormatInput == Range<Date> {
-        style.format(self)
-    }
-}
-
 // ICU's number formatter for a skeleton
 @_silgen_name("unumf_openForSkeletonAndLocale")
 private func unumfOpen(_ skeleton: UnsafePointer<UInt16>, _ length: Int32, _ locale: UnsafePointer<CChar>,
@@ -166,16 +152,47 @@ internal func _pearNumber(_ skeleton: String, _ locale: Locale, _ value: Double)
 
 extension Date {
     /// A range of dates as amounts of calendar units. swift-foundation has only a stub of it.
-    public struct ComponentsFormatStyle: FormatStyle {
+    public struct ComponentsFormatStyle: Foundation.FormatStyle {
         public struct Field: Codable, Hashable, Sendable {
-            internal var option: Int
-            public static var year: Field { Field(option: 0) }
-            public static var month: Field { Field(option: 1) }
-            public static var week: Field { Field(option: 2) }
-            public static var day: Field { Field(option: 3) }
-            public static var hour: Field { Field(option: 4) }
-            public static var minute: Field { Field(option: 5) }
-            public static var second: Field { Field(option: 6) }
+            enum Option: Int, Codable, Hashable, CaseIterable, Comparable {
+                case year, month, week, day, hour, minute, second
+
+                var component: Calendar.Component {
+                    switch self {
+                    case .year: return .year
+                    case .month: return .month
+                    case .week: return .weekOfMonth
+                    case .day: return .day
+                    case .hour: return .hour
+                    case .minute: return .minute
+                    case .second: return .second
+                    }
+                }
+
+                init?(component: Calendar.Component) {
+                    switch component {
+                    case .year: self = .year
+                    case .month: self = .month
+                    case .weekOfYear, .weekOfMonth: self = .week
+                    case .day: self = .day
+                    case .hour: self = .hour
+                    case .minute: self = .minute
+                    case .second: self = .second
+                    default: return nil
+                    }
+                }
+
+                static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue > rhs.rawValue }
+            }
+
+            var option: Option
+            public static var year: Field { Field(option: .year) }
+            public static var month: Field { Field(option: .month) }
+            public static var week: Field { Field(option: .week) }
+            public static var day: Field { Field(option: .day) }
+            public static var hour: Field { Field(option: .hour) }
+            public static var minute: Field { Field(option: .minute) }
+            public static var second: Field { Field(option: .second) }
         }
 
         public struct Style: Codable, Hashable, Sendable {
@@ -221,7 +238,7 @@ extension Date {
             }
             let units: [NSCalendar.Unit] = [.year, .month, .weekOfMonth, .day, .hour, .minute, .second]
             var allowed: NSCalendar.Unit = []
-            for field in fields { allowed.insert(units[field.option]) }
+            for field in fields { allowed.insert(units[field.option.rawValue]) }
             formatter.allowedUnits = allowed
             return formatter.string(from: value.lowerBound, to: value.upperBound) ?? ""
         }

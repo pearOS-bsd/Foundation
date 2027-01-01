@@ -83,3 +83,17 @@ attachment's wrapper for).
 ## upstream/swift-foundation: string expressions of predicates
 `Predicate/Expressions/StringComparison.swift` and `Predicate+Description.swift`: `StringCaseInsensitiveCompare` is
 compiled, and `StringLocalizedStandardContains` is added (ours, marked "pearOS").
+
+## upstream/swift-foundation: format styles, recurrence rules, Locale components
+Same tag (swift-6.3.3-RELEASE).  `Formatting/` (of `Sources/FoundationEssentials/Formatting`,
+`Sources/FoundationInternationalization/Formatting`, and `Calendar_Recurrence.swift`, `RecurrenceRule.swift` of
+`Calendar`), `ICU/`, `Locale/` (`Locale+Components.swift`, `Locale+Language.swift`, `Locale+Components_ICU.swift`),
+`Calendar/` (`Calendar_Enumerate.swift`, `Date+FormatStyle.swift`), `Buffers/` (`OutputBuffer.swift`, `BufferView*.swift`),
+`Utils/` (`Date+ICU.swift`, `Duration+Utils.swift`, `RangeExpression.swift`, `Measurement+FormatStyle+Stub.swift`).
+Changes, marked "Modified for pearOS": `FoundationEssentials.X` is `Foundation.X`; `String(_utf16:count:)` is the standard
+library's decoding; no attributed byte counts; the public `DateComponents` initializer; no stub types beside
+`Measurement.FormatStyle`.  Upstream's own `Calendar` and `Locale` are not taken: the format styles run over the overlay's
+(`ours/port/swift/Calendars.swift`, `Locales.swift`).  The overlay's `Calendar.Component` has the three newer cases, its
+`Calendar` enums are `Codable`, and `DateComponents` has `dayOfYear` and `isRepeatedDay` (not in `==`, hash or coding).
+The ICU functions come from the module map of swift-foundation-icu (in the CoreFoundation repository), linked with
+`libicucore`.

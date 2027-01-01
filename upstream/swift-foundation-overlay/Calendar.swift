@@ -23,7 +23,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible, _MutableBoxi
     internal var _handle: _MutableHandle<NSCalendar>
 
     /// Calendar supports many different kinds of calendars. Each is identified by an identifier here.
-    public enum Identifier {
+    public enum Identifier: Codable { // Modified for pearOS: Codable
         /// The common calendar in Europe, the Western Hemisphere, and elsewhere.
         case gregorian
         
@@ -73,6 +73,10 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible, _MutableBoxi
         case nanosecond
         case calendar
         case timeZone
+        // Modified for pearOS: the components added after Swift 5.3
+        case isLeapMonth
+        case isRepeatedDay
+        case dayOfYear
     }
     
     /// Returns the user's current calendar.
@@ -756,7 +760,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible, _MutableBoxi
     // MARK: Searching
     
     /// The direction in time to search.
-    public enum SearchDirection {
+    public enum SearchDirection: Codable { // Modified for pearOS: Codable
         /// Search for a date later in time than the start date.
         case forward
         
@@ -765,7 +769,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible, _MutableBoxi
     }
     
     /// Determines which result to use when a time is repeated on a day in a calendar (for example, during a daylight saving transition when the times between 2:00am and 3:00am may happen twice).
-    public enum RepeatedTimePolicy {
+    public enum RepeatedTimePolicy: Codable { // Modified for pearOS: Codable
         /// If there are two or more matching times (all the components are the same, including isLeapMonth) before the end of the next instance of the next higher component to the highest specified component, then the algorithm will return the first occurrence.
         case first
         
@@ -774,7 +778,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible, _MutableBoxi
     }
     
     /// A hint to the search algorithm to control the method used for searching for dates.
-    public enum MatchingPolicy {
+    public enum MatchingPolicy: Codable { // Modified for pearOS: Codable
         /// If there is no matching time before the end of the next instance of the next higher component to the highest specified component in the `DateComponents` argument, the algorithm will return the next existing time which exists.
         ///
         /// For example, during a daylight saving transition there may be no 2:37am. The result would then be 3:00am, if that does exist.
@@ -961,7 +965,10 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible, _MutableBoxi
              .yearForWeekOfYear : .yearForWeekOfYear,
              .nanosecond : .nanosecond,
              .calendar : .calendar,
-             .timeZone : .timeZone]
+             .timeZone : .timeZone,
+             .isLeapMonth : NSCalendar.Unit(), // Modified for pearOS
+             .isRepeatedDay : NSCalendar.Unit(),
+             .dayOfYear : NSCalendar.Unit()]
         
         var result = NSCalendar.Unit()
         for u in units {
