@@ -97,3 +97,12 @@ library's decoding; no attributed byte counts; the public `DateComponents` initi
 `Calendar` enums are `Codable`, and `DateComponents` has `dayOfYear` and `isRepeatedDay` (not in `==`, hash or coding).
 The ICU functions come from the module map of swift-foundation-icu (in the CoreFoundation repository), linked with
 `libicucore`.
+
+Also taken for this: `Predicate/LocalizedString.swift`, and `PredicateExpressions.PredicateEvaluation` is compiled outside
+`FOUNDATION_FRAMEWORK`.
+
+## upstream/darling-foundation: large XPC data, UTI predicates, full user name
+`NSData.m`: under NSXPCCoder, data longer than 65525 bytes is encoded as an XPC object under `NS.xpcdata`, as macOS does.
+`NSPredicateOperator.m`, `NSPredicateLexer.lm`, `NSPredicateParser.ym` (generated files rebuilt with bison 3.8.2 and flex
+2.6.4): the operators `UTI-EQUALS` (1100) and `UTI-CONFORMS-TO` (1101); the operator class is ours
+(`ours/port/src/NSUTIPredicateOperator.m`).  `NSPathUtilities.m`: `NSFullUserName` is the account's GECOS name.
