@@ -218,11 +218,44 @@ func resources() {
     if #available(macOS 26, *) { S("res.locales", Locale.preferredLocales.map { $0.identifier }.joined(separator: " ")) }
 }
 
-let sections: [String: () -> Void] = ["strings": strings, "bridging": bridging, "values": values, "coding": coding,
+// what Preview and Finder are built against: two predicate expressions, a codable ComparisonResult and the
+// asynchronous sequence of notifications
+func applications() {
+    if #available(macOS 14, *) {
+        let insensitive = Predicate<String> {
+            PredicateExpressions.build_Equal(
+                lhs: PredicateExpressions.build_caseInsensitiveCompare(PredicateExpressions.build_Arg($0), PredicateExpressions.build_Arg("ABC")),
+                rhs: PredicateExpressions.build_Arg(ComparisonResult.orderedSame))
+        }
+        let contains = Predicate<String> {
+            PredicateExpressions.build_localizedStandardContains(PredicateExpressions.build_Arg($0), PredicateExpressions.build_Arg("WORLD"))
+        }
+        S("apps.caseInsensitive", "\((try? insensitive.evaluate("abc")) ?? false) \((try? insensitive.evaluate("abd")) ?? true)")
+        S("apps.standardContains", "\((try? contains.evaluate("Hello, W\u{f6}rld")) ?? false) \((try? contains.evaluate("Hello")) ?? true)")
+    }
+    let data = try! JSONEncoder().encode([ComparisonResult.orderedAscending, .orderedSame, .orderedDescending])
+    S("apps.comparison", String(data: data, encoding: .utf8))
+    S("apps.comparisonBack", try! JSONDecoder().decode([ComparisonResult].self, from: data).map { $0.rawValue })
+    let center = NotificationCenter()
+    let name = Notification.Name("PearSequence")
+    let sequence = center.notifications(named: name)
+    center.post(name: name, object: "before-iterator")
+    let done = DispatchSemaphore(value: 0)
+    Task.detached {
+        var iterator = sequence.makeAsyncIterator()
+        center.post(name: name, object: "first")
+        center.post(name: name, object: "second")
+        for _ in 0..<2 { S("apps.notification", (await iterator.next())?.object) }
+        done.signal()
+    }
+    S("apps.sequence", done.wait(timeout: .now() + 5) == .success)
+}
+
+let sections: [String: () -> Void] = ["applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
                                       "system": system, "modern": modern,
                                       "attributed": attributed, "resources": resources]
 if CommandLine.arguments.count < 2 {
-    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources"].joined(separator: " "))
+    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications"].joined(separator: " "))
 } else {
     // where Foundation came from, on stderr as foundation_parity does
     let image = String(cString: class_getImageName(Bundle.self)!)

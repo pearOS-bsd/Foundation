@@ -75,6 +75,11 @@ before, every coordinated read and write failed.
 
 ## upstream/darling-foundation: what AppKit saves and opens documents with
 `NSFileCoordinator.m`: the private asynchronous and synchronous `coordinate...byAccessor:` forms whose accessor ends
-the access.  `NSFileWrapper.m`: `NSInternalForAppKit` (safe save through a replacement directory).
+the access.  `NSFileWrapper.m`: `NSInternalForAppKit` (safe save through a replacement directory, and the type and icon UIFoundation asks an
+attachment's wrapper for).
 `NSFileVersion.m`: `_permanentVersionStorageSupportedForURL:temporaryStorageIdentifier:error:`.
 `NSXPCSerialization.c`: a dictionary or array that a bplist17 refers back to is decoded.
+
+## upstream/swift-foundation: string expressions of predicates
+`Predicate/Expressions/StringComparison.swift` and `Predicate+Description.swift`: `StringCaseInsensitiveCompare` is
+compiled, and `StringLocalizedStandardContains` is added (ours, marked "pearOS").

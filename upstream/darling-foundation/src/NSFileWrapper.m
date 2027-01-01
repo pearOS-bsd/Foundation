@@ -22,6 +22,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSPathUtilities.h>
 #import <Foundation/FoundationErrors.h>
 #include <unistd.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <objc/runtime.h>
 #include <math.h>
@@ -586,9 +587,44 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
 
 @end
 
-// Modified for pearOS: the class methods AppKit saves a document with when it writes to a temporary directory first
+static char fileTypeKey;
+
+// Modified for pearOS: the methods UIFoundation asks about a wrapper and the class methods AppKit saves a document with when it writes to a temporary directory first
 // (Foundation 26.7.2, +[NSFileWrapper(NSInternalForAppKit) ...]).
 @implementation NSFileWrapper (NSInternalForAppKit)
+
+// the type UIFoundation picks an attachment's view by: from the preferred name's extension (macOS 26.7.2)
+- (NSString*) _fileType
+{
+	NSString* set = objc_getAssociatedObject(self, &fileTypeKey);
+	if (set != nil) return set;
+	if ([self isSymbolicLink]) return @"public.symlink";
+	NSString* extension = [self.preferredFilename pathExtension];
+	BOOL directory = [self isDirectory];
+	NSString* base = directory ? @"public.directory" : @"public.data";
+	if ([extension length] == 0) return directory ? @"public.folder" : base;
+	// CoreServices is not linked here: ask it when the program has it
+	CFStringRef (*preferred)(CFStringRef, CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCreatePreferredIdentifierForTag");
+	if (preferred == NULL) return base;
+	return [(NSString*) preferred(CFSTR("public.filename-extension"), (CFStringRef) extension, (CFStringRef) base) autorelease];
+}
+
+- (void) _setFileType: (NSString*) type
+{
+	objc_setAssociatedObject(self, &fileTypeKey, type, OBJC_ASSOCIATION_COPY);
+}
+
+- (id) _icon
+{
+	return _icon;
+}
+
+- (void) _setIcon: (id) icon
+{
+	[icon retain];
+	[_icon release];
+	_icon = icon;
+}
 
 + (NSURL*) _temporaryDirectoryURLForWritingToURL: (NSURL*) url error: (NSError**) error
 {
