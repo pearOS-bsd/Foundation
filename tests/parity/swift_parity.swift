@@ -410,11 +410,29 @@ func formats() {
     }
 }
 
-let sections: [String: () -> Void] = ["formats": formats, "finder": finder, "applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
+func asynchronous() {
+    let path = NSTemporaryDirectory() + "parity.lines"
+    FileManager.default.createFile(atPath: path, contents: Data("one\r\ntwo\n\nthr\u{e9}e\rlast".utf8))
+    let done = DispatchSemaphore(value: 0)
+    Task.detached {
+        var lines: [String] = []
+        for try await line in FileHandle(forReadingAtPath: path)!.bytes.lines { lines.append(line) }
+        S("async.file.lines", lines.joined(separator: "|"))
+        let (bytes, response) = try await URLSession.shared.bytes(from: URL(string: "data:text/plain,a%0Ab")!)
+        var read: [String] = []
+        for try await line in bytes.lines { read.append(line) }
+        S("async.url.lines", "\(read.joined(separator: "|")) \(response.mimeType ?? "")")
+        done.signal()
+    }
+    S("async.done", done.wait(timeout: .now() + 10) == .success)
+    try? FileManager.default.removeItem(atPath: path)
+}
+
+let sections: [String: () -> Void] = ["asynchronous": asynchronous, "formats": formats, "finder": finder, "applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
                                       "system": system, "modern": modern,
                                       "attributed": attributed, "resources": resources]
 if CommandLine.arguments.count < 2 {
-    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications", "finder", "formats"].joined(separator: " "))
+    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications", "finder", "formats", "asynchronous"].joined(separator: " "))
 } else {
     // where Foundation came from, on stderr as foundation_parity does
     let image = String(cString: class_getImageName(Bundle.self)!)
