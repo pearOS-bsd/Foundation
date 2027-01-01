@@ -287,6 +287,19 @@ def main():
            "-Wl,-reexport_library," + cf, "-Wl,-reexport-lobjc", "-lSystem", "-licucore", "-lxml2", "-lcompression",
                       "-Wl,-undefined,dynamic_lookup", "-Wl,-not_for_dyld_shared_cache"] + objs + swift_objs + swift_link + (reexports(out) if a.apple_reexports else ["-Wl,-weak_framework,CFNetwork"])
     subprocess.check_call(cmd)
+    swift_stub(out, os.path.join(fdir, "Foundation"))
+
+
+def swift_stub(out, foundation):
+    """/usr/lib/swift/libswiftFoundation.dylib as macOS 26 has it: Foundation re-exported and two version symbols."""
+    folder = os.path.join(out, "usr", "lib", "swift")
+    os.makedirs(folder, exist_ok=True)
+    source = os.path.join(PORT, "stub", "libswiftFoundation.c")
+    subprocess.check_call(["clang", "-dynamiclib", "-arch", "x86_64", "-mmacosx-version-min=13.0", "-nostdlib",
+                           "-install_name", "/usr/lib/swift/libswiftFoundation.dylib",
+                           "-compatibility_version", "1", "-current_version", "120.100",
+                           "-Wl,-not_for_dyld_shared_cache", "-Wl,-reexport_library," + foundation, "-lSystem",
+                           "-o", os.path.join(folder, "libswiftFoundation.dylib"), source])
 
 
 if __name__ == "__main__":
