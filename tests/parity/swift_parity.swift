@@ -438,11 +438,127 @@ func predicates() {
     }
 }
 
-let sections: [String: () -> Void] = ["predicates": predicates, "asynchronous": asynchronous, "formats": formats, "finder": finder, "applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
+func markdownRuns(_ s: AttributedString) -> String {
+    s.runs.map { run in
+        var parts = ["'\(String(s[run.range].characters))'"]
+        if let v = run.link { parts.append("link=\(v.absoluteString)") }
+        if let v = run.imageURL { parts.append("image=\(v.absoluteString)") }
+        if let v = run.alternateDescription { parts.append("alt=\(v)") }
+        if let v = run.languageIdentifier { parts.append("lang=\(v)") }
+        if let v = run.inlinePresentationIntent { parts.append("inline=\(v.rawValue)") }
+        if let v = run.listItemDelimiter { parts.append("delimiter=\(v)") }
+        if let v = run.inflect { parts.append("inflect=\(v)") }
+        if let v = run.morphology { parts.append("morphology=\(String(describing: v.number)) \(String(describing: v.partOfSpeech))") }
+        if let v = run.presentationIntent { parts.append("block=\(v.debugDescription) count=\(v.count) valid=\(v.isValid) indent=\(v.indentationLevel)") }
+        if let v = run.markdownSourcePosition { parts.append("source=\(v.startLine):\(v.startColumn)-\(v.endLine):\(v.endColumn)") }
+        return parts.joined(separator: " ")
+    }.joined(separator: " | ")
+}
+
+struct Rainbow: CodableAttributedStringKey, MarkdownDecodableAttributedStringKey {
+    typealias Value = String
+    static let name = "rainbow"
+}
+struct Times: CodableAttributedStringKey, MarkdownDecodableAttributedStringKey {
+    typealias Value = Int
+    static let name = "NSTimes"
+    static let markdownName = "n"
+}
+struct Mine: AttributeScope {
+    let rainbow: Rainbow
+    let times: Times
+    let foundation: AttributeScopes.FoundationAttributes
+}
+
+func markdown() {
+    let sources = ["a *b* **c** `f` [l](u \"T\") ![i](p)", "# H1\n\ntext\n- a\n- b\n  1. c\n\n> q\n\n```swift\nx\n```\n\n---",
+                   "|a|b|\n|:-:|--:|\n|c|d|", "^[they](inflect: true, morphology: {number: 'other', partOfSpeech: 'noun'})", "", "<b>x</b>"]
+    for (n, source) in sources.enumerated() {
+        do { S("markdown.\(n)", markdownRuns(try AttributedString(markdown: source))) }
+        catch { S("markdown.\(n)", "error \((error as NSError).code)") }
+    }
+    var options = AttributedString.MarkdownParsingOptions()
+    S("markdown.defaults", "\(options.allowsExtendedAttributes) \(options.interpretedSyntax) \(options.failurePolicy) \(options.languageCode ?? "-") \(options.appliesSourcePositionAttributes)")
+    S("markdown.raw", "\(options.interpretedSyntax.rawValue) \(AttributedString.MarkdownParsingOptions.InterpretedSyntax(rawValue: 2)!) \(AttributedString.MarkdownParsingOptions.FailurePolicy(rawValue: 1)!)")
+    options.appliesSourcePositionAttributes = true
+    options.languageCode = "fr"
+    let positioned = try! AttributedString(markdown: "é *ü* z", options: options)
+    S("markdown.positions", markdownRuns(positioned))
+    for run in positioned.runs {
+        if let p = run.markdownSourcePosition {
+            let source = "é *ü* z"
+            S("markdown.range.\(p.startColumn)", Range(p, in: source).map { String(source[$0]) })
+            S("markdown.nsrange.\(p.startColumn)", NSRange(p, in: source).map { "\($0.location),\($0.length)" })
+            // key order aside: the overlay's encoder sorts digits as numbers
+            let coded = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as! [String: Any]
+            let offsets = ["startOffsets", "endOffsets"].map { name in
+                let o = coded[name] as! [String: Int]
+                return "\(o["utf8"]!) \(o["utf8NextCodePoint"]!) \(o["utf16"]!) \(o["utf16CurrentCodePointLength"]!)"
+            }
+            S("markdown.position.offsets.\(p.startColumn)", offsets.joined(separator: " / "))
+        }
+    }
+    let inline = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+    S("markdown.inline", markdownRuns(try! AttributedString(markdown: "# a\n\n*b*  c", options: inline)))
+    S("markdown.data", markdownRuns(try! AttributedString(markdown: Data("**d**".utf8), baseURL: URL(string: "https://h.example/"))))
+    S("markdown.base", markdownRuns(try! AttributedString(markdown: "[l](rel)", baseURL: URL(string: "https://h.example/x/"))))
+    let custom = "^[x](rainbow: 'extreme', n: 3, inflect: true) ^[y](other: 1)"
+    let extended = AttributedString.MarkdownParsingOptions(allowsExtendedAttributes: true)
+    let mine = try! AttributedString(markdown: custom, including: Mine.self, options: extended)
+    S("markdown.custom", mine.runs.map { "'\(String(mine[$0.range].characters))' \($0[Rainbow.self] ?? "-") \($0[Times.self] ?? -1) \($0.inflect != nil)" }.joined(separator: " | "))
+    S("markdown.unscoped", markdownRuns(try! AttributedString(markdown: custom, options: extended)))
+    S("markdown.bad", errorOf { try AttributedString(markdown: "^[x](nope)", options: extended) })
+    var partial = extended
+    partial.failurePolicy = .returnPartiallyParsedIfPossible
+    S("markdown.partial", Result { try AttributedString(markdown: "a ^[x](nope) tail", options: partial) }.map { String($0.characters) }.mapError { NSError(domain: ($0 as NSError).domain, code: ($0 as NSError).code) })
+    let ns = try! NSAttributedString(markdown: "*n*")
+    S("markdown.ns", "\(ns.string) \(ns.attribute(NSAttributedString.Key("NSInlinePresentationIntent"), at: 0, effectiveRange: nil) ?? "-")")
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("pear-fnd-\(getpid()).md")
+    try! Data("_f_".utf8).write(to: file)
+    S("markdown.file", markdownRuns(try! AttributedString(contentsOf: file)))
+    try? FileManager.default.removeItem(at: file)
+
+    let list = PresentationIntent(.unorderedList, identity: 1)
+    let item = PresentationIntent(.listItem(ordinal: 2), identity: 2, parent: list)
+    let paragraph = PresentationIntent(.paragraph, identity: 3, parent: item)
+    S("intent.made", "\(paragraph.debugDescription) \(paragraph.count) \(paragraph.indentationLevel)")
+    S("intent.components", paragraph.components.map { "\($0.identity):\($0.kind)" }.joined(separator: " "))
+    S("intent.item", paragraph.components[1].debugDescription)
+    S("intent.types", PresentationIntent(types: paragraph.components) == paragraph)
+    S("intent.invalid", PresentationIntent(.tableCell(columnIndex: 0), identity: 1).isValid)
+    let kinds: [PresentationIntent.Kind] = [.paragraph, .header(level: 2), .orderedList, .unorderedList, .listItem(ordinal: 4), .codeBlock(languageHint: "c"), .codeBlock(languageHint: nil),
+                                            .blockQuote, .thematicBreak, .table(columns: [.init(alignment: .right)]), .tableHeaderRow, .tableRow(rowIndex: 5), .tableCell(columnIndex: 6)]
+    for (n, kind) in kinds.enumerated() {
+        S("intent.kind.\(n)", String(data: try! sorted().encode(kind), encoding: .utf8)! + " " + kind.debugDescription)
+    }
+    S("intent.json", String(data: try! sorted().encode(paragraph), encoding: .utf8))
+    S("intent.decoded", (try! JSONDecoder().decode(PresentationIntent.self, from: JSONEncoder().encode(paragraph))) == paragraph)
+    let bridged = paragraph as __NSPresentationIntent
+    S("intent.bridged", "\(bridged.identity) \(bridged.intentKind.rawValue) \(bridged.parent?.identity ?? 0) \(bridged.parent?.ordinal ?? 0) \(bridged.indentationLevel)")
+    S("intent.back", (bridged as PresentationIntent) == paragraph)
+    var held = AttributedString("p")
+    held.presentationIntent = paragraph
+    let round = AttributedString(NSAttributedString(held))
+    S("intent.attribute", round.presentationIntent == paragraph)
+    S("intent.attributeJSON", String(data: try! sorted().encode(held), encoding: .utf8))
+}
+
+func errorOf(_ body: () throws -> AttributedString) -> String {
+    do { return markdownRuns(try body()) }
+    catch { return "error \((error as NSError).domain) \((error as NSError).code)" }
+}
+
+func sorted() -> JSONEncoder {
+    let e = JSONEncoder()
+    e.outputFormatting = .sortedKeys
+    return e
+}
+
+let sections: [String: () -> Void] = ["markdown": markdown, "predicates": predicates, "asynchronous": asynchronous, "formats": formats, "finder": finder, "applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
                                       "system": system, "modern": modern,
                                       "attributed": attributed, "resources": resources]
 if CommandLine.arguments.count < 2 {
-    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications", "finder", "formats", "asynchronous", "predicates"].joined(separator: " "))
+    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications", "finder", "formats", "asynchronous", "predicates", "markdown"].joined(separator: " "))
 } else {
     // where Foundation came from, on stderr as foundation_parity does
     let image = String(cString: class_getImageName(Bundle.self)!)

@@ -18,7 +18,7 @@ typedef struct {
     NSMutableAttributedString *result;
     NSString *languageCode;
     NSURL *baseURL;
-    BOOL extended, positions, inlineOnly;
+    BOOL extended, positions, inlineOnly, raw;
     NSInteger identity;
     NSError *error;
 } Walk;
@@ -195,6 +195,10 @@ static NSDictionary *extendedAttributes(Walk *w, const char *source) {
         w->error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadCorruptFileError userInfo:nil];
         return nil;
     }
+    // the Swift initializers decode the values by their attribute scope: they ask for them as written
+    if (w->raw) {
+        return [NSDictionary dictionaryWithObject:object forKey:@"PearRawMarkdownAttributes"];
+    }
     NSMutableDictionary *d = [NSMutableDictionary dictionary];
     for (NSString *key in object) {
         id value = [object objectForKey:key];
@@ -238,7 +242,7 @@ static NSDictionary *extendedAttributes(Walk *w, const char *source) {
 }
 
 static void inlines(Walk *w, cmark_node *node, NSDictionary *block, NSUInteger intent) {
-    for (cmark_node *c = cmark_node_first_child(node); c && !w->error; c = cmark_node_next(c)) {
+    for (cmark_node *c = cmark_node_first_child(node); c; c = cmark_node_next(c)) {
         NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:block];
         const char *type = cmark_node_get_type_string(c);
         NSUInteger inner = intent;
@@ -423,7 +427,7 @@ static void blocks(Walk *w, cmark_node *node, NSPresentationIntent *parent, NSSt
     NSInteger ordinal = cmark_node_get_type(node) == CMARK_NODE_LIST && cmark_node_get_list_type(node) == CMARK_ORDERED_LIST
         ? cmark_node_get_list_start(node) : 1;
     NSInteger row = 0, column = 0;
-    for (cmark_node *c = cmark_node_first_child(node); c && !w->error; c = cmark_node_next(c)) {
+    for (cmark_node *c = cmark_node_first_child(node); c; c = cmark_node_next(c)) {
         const char *type = cmark_node_get_type_string(c);
         BOOL isRow = type && !strcmp(type, "table_row");
         block(w, c, parent, delimiter, isRow ? ++row : ordinal, column++);
@@ -474,7 +478,7 @@ static cmark_node *parse(const char *bytes, size_t length, int options, BOOL tab
         return nil;
     }
     Walk w = { [[[NSClassFromString(@"NSConcreteMutableAttributedString") alloc] init] autorelease], languageCode, baseURL,
-               allowsExtendedAttributes != 0, appliesSourcePositionAttributes != 0, syntax != 0, 0, nil };
+               allowsExtendedAttributes != 0, appliesSourcePositionAttributes != 0, syntax != 0, allowsExtendedAttributes == 2, 0, nil };
     cmark_node *document = parse(data.bytes, data.length, w.inlineOnly ? CMARK_OPT_PRESERVE_WHITESPACE : CMARK_OPT_DEFAULT, !w.inlineOnly);
     if (w.inlineOnly) {
         // one paragraph without an intent
@@ -492,6 +496,26 @@ static cmark_node *parse(const char *bytes, size_t length, int options, BOOL tab
         return failurePolicy == 1 ? w.result : nil;
     }
     return w.result;
+}
+
+// for the Swift PresentationIntent: the factories are the public ones, by the kind's number
++ (NSPresentationIntent *)intentWithKind:(NSInteger)kind identity:(NSInteger)identity value:(NSInteger)value
+                            languageHint:(NSString *)languageHint alignments:(NSArray *)alignments
+                                  parent:(NSPresentationIntent *)parent {
+    switch (kind) {
+    case 1: return [NSPresentationIntent headerIntentWithIdentity:identity level:value nestedInsideIntent:parent];
+    case 2: return [NSPresentationIntent orderedListIntentWithIdentity:identity nestedInsideIntent:parent];
+    case 3: return [NSPresentationIntent unorderedListIntentWithIdentity:identity nestedInsideIntent:parent];
+    case 4: return [NSPresentationIntent listItemIntentWithIdentity:identity ordinal:value nestedInsideIntent:parent];
+    case 5: return [NSPresentationIntent codeBlockIntentWithIdentity:identity languageHint:languageHint nestedInsideIntent:parent];
+    case 6: return [NSPresentationIntent blockQuoteIntentWithIdentity:identity nestedInsideIntent:parent];
+    case 7: return [NSPresentationIntent thematicBreakIntentWithIdentity:identity nestedInsideIntent:parent];
+    case 8: return [NSPresentationIntent tableIntentWithIdentity:identity columnCount:value alignments:alignments nestedInsideIntent:parent];
+    case 9: return [NSPresentationIntent tableHeaderRowIntentWithIdentity:identity nestedInsideIntent:parent];
+    case 10: return [NSPresentationIntent tableRowIntentWithIdentity:identity row:value nestedInsideIntent:parent];
+    case 11: return [NSPresentationIntent tableCellIntentWithIdentity:identity column:value nestedInsideIntent:parent];
+    default: return [NSPresentationIntent paragraphIntentWithIdentity:identity nestedInsideIntent:parent];
+    }
 }
 
 // lines and columns are 1-based, columns count UTF-8 bytes, the end is inclusive

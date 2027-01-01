@@ -155,7 +155,6 @@ NSAttributedStringKey const NSPresentationIntentAttributeName = @"NSPresentation
 - (NSInteger)indentationLevel {
     switch (_kind) {
     case NSPresentationIntentKindListItem:
-        return _parent.indentationLevel + 1;
     case NSPresentationIntentKindBlockQuote:
         return _parent ? _parent.indentationLevel + 1 : 0;
     case NSPresentationIntentKindOrderedList:

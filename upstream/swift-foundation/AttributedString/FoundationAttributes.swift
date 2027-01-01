@@ -59,6 +59,10 @@ extension AttributeScopes {
         
         public let morphology: MorphologyAttribute
         public let inflect: InflectionRuleAttribute
+        // pearOS: declared in ours/port/swift/Markdown.swift
+        public let presentationIntent: PresentationIntentAttribute
+        public let markdownSourcePosition: MarkdownSourcePositionAttribute
+        public let inflectionAlternative: InflectionAlternativeAttribute
 #endif // FOUNDATION_FRAMEWORK
     }
 }
