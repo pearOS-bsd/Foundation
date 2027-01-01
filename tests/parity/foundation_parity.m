@@ -1270,6 +1270,28 @@ static NSString *endObserved(id o, NSString *key) {
 
 static void leftovers(void) {
     @autoreleasepool {
+        NSString *lproj = [NSTemporaryDirectory() stringByAppendingPathComponent:@"pear-fnd-sd.bundle/Contents/Resources/en.lproj"];
+        [[NSFileManager defaultManager] createDirectoryAtPath:lproj withIntermediateDirectories:YES attributes:nil error:NULL];
+        NSDictionary *count = @{@"NSStringFormatSpecTypeKey" : @"NSStringPluralRuleType", @"NSStringFormatValueTypeKey" : @"d", @"zero" : @"nothing for %2$@", @"one" : @"%2$@, %1$d new item", @"other" : @"%2$@, %1$d new items"};
+        NSDictionary *files = @{@"NSStringFormatSpecTypeKey" : @"NSStringPluralRuleType", @"NSStringFormatValueTypeKey" : @"ld", @"one" : @"%ld file", @"other" : @"%ld files"};
+        [@{@"n" : @{@"NSStringLocalizedFormatKey" : @"%#@COUNT@", @"COUNT" : count},
+           @"two" : @{@"NSStringLocalizedFormatKey" : @"%@: %#@files@ in %#@files@", @"files" : files},
+           @"device" : @{@"NSStringDeviceSpecificRuleType" : @{@"mac" : @"on a Mac", @"other" : @"elsewhere"}}}
+            writeToFile:[lproj stringByAppendingPathComponent:@"T.stringsdict"] atomically:YES];
+        NSBundle *table = [NSBundle bundleWithPath:[lproj stringByAppendingPathComponent:@"../../.."].stringByStandardizingPath];
+        NSString *entry = [table localizedStringForKey:@"n" value:nil table:@"T"];
+        S("pluralFormat", entry);
+        for (int n = 0; n < 3; n++) {
+            line([NSString stringWithFormat:@"plural%d", n], [NSString localizedStringWithFormat:entry, n, @"a"]);
+        }
+        S("pluralCopy", [NSString stringWithFormat:[[entry copy] autorelease], 5, @"b"]);
+        S("pluralTwo", ([NSString localizedStringWithFormat:[table localizedStringForKey:@"two" value:nil table:@"T"], @"x", 1L, 7L]));
+        S("device", [table localizedStringForKey:@"device" value:nil table:@"T"]);
+        id kinds[] = {@{@"a" : @1}, @{@"a" : @1, @"b" : @2}, @[ @1 ], @[ @1, @2 ], [NSSet setWithObjects:@1, @2, nil]};
+        Class mutable[] = {[NSMutableDictionary class], [NSMutableDictionary class], [NSMutableArray class], [NSMutableArray class], [NSMutableSet class]};
+        for (int i = 0; i < 5; i++) {
+            line([NSString stringWithFormat:@"kind%d", i], [NSString stringWithFormat:@"%d %d", [kinds[i] isKindOfClass:mutable[i]], [[[kinds[i] mutableCopy] autorelease] isKindOfClass:mutable[i]]]);
+        }
         NSByteCountFormatter *bytes = [[NSByteCountFormatter new] autorelease];
         for (int i = 0; i < 2; i++) {
             NSData *data = [NSKeyedArchiver archivedDataWithRootObject:bytes requiringSecureCoding:NO error:NULL];
