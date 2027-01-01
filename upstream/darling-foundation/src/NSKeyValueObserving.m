@@ -602,7 +602,9 @@ static void _NSKeyValueNotifyObserver(NSObject *observer, NSObject *observable, 
     OSSpinLockUnlock(&_NSKeyValueObservationInfoCreationSpinLock);
     [property object:self didAddObservance:newObservance recurse:YES];
     Class autonotifyingClass = [property isaForAutonotifying];
-    if (autonotifyingClass != Nil && object_getClass(self) != autonotifyingClass)
+    // Modified for pearOS: a plain NSURL is a CFURL and keeps its class (a CF call on a swapped one comes back to
+    // Objective-C and recurses); its properties never change, so nothing has to notify.
+    if (autonotifyingClass != Nil && object_getClass(self) != autonotifyingClass && object_getClass(self) != [NSURL class])
     {
         object_setClass(self, autonotifyingClass);
     }

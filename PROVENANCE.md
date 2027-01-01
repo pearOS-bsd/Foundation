@@ -113,3 +113,4 @@ table measured on macOS 26.7.2) is built instead, so the trash (102) and the hom
 `NSFileManager.m`: the trash comes from those paths; "/" has the home folder's trash (system and data volume are one
 volume group).
 `NSKeyedUnarchiver.m`, `NSKeyedArchiver.h`: `_currentUniqueIdentifier` as macOS (Terminal's nib loading).
+`NSKeyValueObserving.m`: observing an NSURL does not swap its class (Terminal observes one).
