@@ -4,9 +4,9 @@ name: foundation-port
 # its main branch (the variant built to sit under a Foundation).
 on:
   push:
-    paths: ['ours/port/**', 'ours/classes/**', 'upstream/**', 'tools/build.py', 'tests/parity/**', '.github/workflows/port.yml']
+    paths: ['ours/port/**', 'ours/classes/**', 'ours/functions/**', 'upstream/**', 'tools/build.py', 'tests/parity/**', '.github/workflows/port.yml']
   pull_request:
-    paths: ['ours/port/**', 'upstream/**', 'tools/build.py', 'tests/parity/**']
+    paths: ['ours/port/**', 'ours/functions/**', 'upstream/**', 'tools/build.py', 'tests/parity/**']
   workflow_dispatch:
 jobs:
   parity:
