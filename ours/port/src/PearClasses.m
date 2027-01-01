@@ -23,6 +23,7 @@
 // UIFoundation's notifying subclass hands it to the text storage, which moves the insertion point by it.
 @interface NSConcreteMutableAttributedString : NSMutableAttributedString {
     CFMutableAttributedStringRef _storage;
+    BOOL _needsIntents;
 }
 @end
 @implementation NSConcreteMutableAttributedString
@@ -36,6 +37,9 @@
     return self;
 }
 - (void)edited:(NSUInteger)mask range:(NSRange)range changeInLength:(NSInteger)delta {}
+- (BOOL)_mayRequireIntentResolution { return _needsIntents; }
+- (void)_markRequiringIntentResolution { _needsIntents = YES; }
+- (void)_markIntentsResolved { _needsIntents = NO; }
 - (instancetype)init { return [self initWithString:@"" attributes:nil]; }
 - (instancetype)initWithString:(NSString *)string { return [self initWithString:string attributes:nil]; }
 - (instancetype)initWithAttributedString:(NSAttributedString *)other {

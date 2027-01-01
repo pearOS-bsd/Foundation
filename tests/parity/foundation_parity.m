@@ -587,6 +587,55 @@ static void editing(void) {
     check(@"mutableString", ^(NSMutableAttributedString *s) { [s.mutableString appendString:@"zz"]; });
 }
 
+// private methods of attributed strings that text editing calls
+@interface NSMutableAttributedString (PearPrivate)
+- (id)_intentResolver;
+- (BOOL)_mayRequireIntentResolution;
+- (void)_markRequiringIntentResolution;
+- (void)_markIntentsResolved;
+- (BOOL)_willRequireIntentResolutionWhenContainingAttributes:(NSDictionary *)attributes;
+- (void)addAttributesWeakly:(NSDictionary *)attributes range:(NSRange)range;
+- (NSAttributedString *)attributedStringByWeaklyAddingAttributes:(NSDictionary *)attributes;
+- (NSDictionary *)_identicalAttributesInRange:(NSRange)range;
+- (id)_firstValueOfAttributeWithKey:(NSString *)key inRange:(NSRange)range;
+- (BOOL)_attributesAreEqualToAttributesInAttributedString:(NSAttributedString *)other;
+@end
+
+static NSString *runs(NSAttributedString *a) {
+    NSMutableString *out = [NSMutableString string];
+    [a enumerateAttributesInRange:NSMakeRange(0, a.length) options:0 usingBlock:^(NSDictionary *d, NSRange r, BOOL *stop) {
+        [out appendFormat:@"%@", [a.string substringWithRange:r]];
+        for (NSString *k in [d.allKeys sortedArrayUsingSelector:@selector(compare:)])
+            [out appendFormat:@" %@=%@", k, d[k]];
+        [out appendString:@";"];
+    }];
+    return out;
+}
+
+static void attributedPrivate(void) {
+    NSMutableAttributedString *a = [[NSClassFromString(@"NSConcreteMutableAttributedString") alloc] initWithString:@"hello"];
+    [a addAttribute:@"k" value:@1 range:NSMakeRange(0, 2)];
+    [a addAttribute:@"l" value:@2 range:NSMakeRange(0, 5)];
+    BOOL before = [a _mayRequireIntentResolution];
+    [a _markRequiringIntentResolution];
+    BOOL marked = [a _mayRequireIntentResolution];
+    [a _markIntentsResolved];
+    line(@"intents", [NSString stringWithFormat:@"%d %d %d %d %d %d", [a _intentResolver] == nil, before, marked,
+                      [a _mayRequireIntentResolution], [a _willRequireIntentResolutionWhenContainingAttributes:@{@"k": @1}],
+                      [a _willRequireIntentResolutionWhenContainingAttributes:@{@"NSPresentationIntent": @1}]]);
+    line(@"identical", [NSString stringWithFormat:@"%lu %lu %lu", (unsigned long)[a _identicalAttributesInRange:NSMakeRange(0, 2)].count,
+                        (unsigned long)[a _identicalAttributesInRange:NSMakeRange(0, 5)].count,
+                        (unsigned long)[a _identicalAttributesInRange:NSMakeRange(1, 0)].count]);
+    line(@"first", [NSString stringWithFormat:@"%@ %@ %@", [a _firstValueOfAttributeWithKey:@"k" inRange:NSMakeRange(0, 5)],
+                    [a _firstValueOfAttributeWithKey:@"k" inRange:NSMakeRange(2, 3)],
+                    [a _firstValueOfAttributeWithKey:@"l" inRange:NSMakeRange(2, 3)]]);
+    line(@"equal", [NSString stringWithFormat:@"%d %d", [a _attributesAreEqualToAttributesInAttributedString:a],
+                    [a _attributesAreEqualToAttributesInAttributedString:[[NSAttributedString alloc] initWithString:@"hello"]]]);
+    line(@"weaklyCopy", runs([a attributedStringByWeaklyAddingAttributes:@{@"k": @9, @"m": @3}]));
+    [a addAttributesWeakly:@{@"k": @9, @"m": @3} range:NSMakeRange(1, 3)];
+    line(@"weakly", runs(a));
+}
+
 // extension discovery: an extension point nothing provides
 @interface NSExtension : NSObject
 + (id)beginMatchingExtensionsWithAttributes:(NSDictionary *)attributes completion:(void (^)(NSArray *, NSError *))completion;
@@ -917,7 +966,7 @@ int main(int argc, char **argv) {
     static const struct { const char *name; void (*run)(void); } sections[] = {
         {"strings", strings}, {"paths", paths}, {"numbers", numbers}, {"collections", collections}, {"errors", errors},
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
-        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing},
+        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing}, {"attributedPrivate", attributedPrivate},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
         {"categories", categories}, {"orthography", orthography}, {"xpccoder", xpccoder},
     };
