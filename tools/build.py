@@ -179,11 +179,20 @@ REEXPORT = {
 }
 
 
-def reexports(out):
-    """Weakly linked text stubs of those libraries and the list of the symbols to pass on."""
+def reexports(out, only):
+    """Weakly linked text stubs of those libraries and the list of the symbols to pass on.  only: NAME -> the library of that name to be used
+    (pearOS' own), whose exports limit the list, or {} for macOS's libraries, which export all of it."""
     flags, names = [], []
     for name, install in REEXPORT.items():
+        if only and name not in only:
+            continue
         symbols = lines(os.path.join(PORT, "reexport", name + ".txt"))
+        if only.get(name):
+            have = set(subprocess.check_output(["nm", "-gUj", only[name]], text=True).split())
+            missing = [x for x in symbols if x not in have]
+            if missing:
+                print("%s does not export, not re-exported: %s" % (name, " ".join(missing)))
+            symbols = [x for x in symbols if x in have]
         stub = os.path.join(out, "private", name + ".tbd")
         with open(stub, "w") as f:
             f.write("--- !tapi-tbd\ntbd-version: 4\ntargets: [ x86_64-macos ]\ninstall-name: '%s'\nexports:\n"
@@ -214,7 +223,11 @@ def main():
                          "libswiftFoundation that needs URL loading symbols neither Foundation nor CFNetwork there has")
     ap.add_argument("--keep-going", action="store_true")
     ap.add_argument("--incremental", action="store_true", help="keep objects newer than their source")
+    ap.add_argument("--reexport", action="append", default=[], metavar="NAME=LIBRARY",
+                    help="re-export from this one of those libraries only, what the given build of it exports (pearOS' own, "
+                         "e.g. CFNetwork=out/CFNetwork.framework/Versions/A/CFNetwork); may be repeated")
     a = ap.parse_args()
+    only = dict(x.split("=", 1) for x in a.reexport)
     out = os.path.abspath(a.out)
     os.makedirs(os.path.join(out, "obj"), exist_ok=True)
     os.makedirs(os.path.join(out, "log"), exist_ok=True)
@@ -288,7 +301,7 @@ def main():
            "-install_name", "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
            "-compatibility_version", "300", "-current_version", "4040",
            "-Wl,-reexport_library," + cf, "-Wl,-reexport-lobjc", "-lSystem", "-licucore", "-lxml2", "-lcompression",
-                      "-Wl,-undefined,dynamic_lookup", "-Wl,-not_for_dyld_shared_cache"] + objs + swift_objs + swift_link + (reexports(out) if a.apple_reexports else ["-Wl,-weak_framework,CFNetwork"])
+                      "-Wl,-undefined,dynamic_lookup", "-Wl,-not_for_dyld_shared_cache"] + objs + swift_objs + swift_link + (reexports(out, only) if a.apple_reexports or only else ["-Wl,-weak_framework,CFNetwork"])
     subprocess.check_call(cmd)
     swift_stub(out, os.path.join(fdir, "Foundation"))
 
