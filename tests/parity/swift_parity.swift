@@ -339,11 +339,82 @@ func finder() {
     S("finder.session.done", done.wait(timeout: .now() + 10) == .success)
 }
 
-let sections: [String: () -> Void] = ["finder": finder, "applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
+func formats() {
+    let date = Date(timeIntervalSince1970: 1_700_000_000)
+    let later = date.addingTimeInterval(3 * 86400 + 5 * 3600 + 7 * 60 + 9)
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Europe/Bucharest")!
+    for id in ["en_US", "de_DE", "fr_FR", "ja_JP", "ro_RO", "en_GB"] {
+        let locale = Locale(identifier: id)
+        var style = Date.FormatStyle(date: .long, time: .standard, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        S("formats.\(id).date.long", date.formatted(style))
+        style = Date.FormatStyle(date: .numeric, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        S("formats.\(id).date.numeric", date.formatted(style))
+        style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        S("formats.\(id).date.abbreviated", date.formatted(style))
+        S("formats.\(id).date.fields", date.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            .weekday(.wide).month(.wide).day(.twoDigits).year().hour().minute()))
+        S("formats.\(id).date.symbols", date.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            .era().quarter().week().dayOfYear(.threeDigits).timeZone(.specificName(.long))))
+        var interval = Date.IntervalFormatStyle(date: .abbreviated, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        S("formats.\(id).date.interval", (date..<later).formatted(interval))
+        interval = Date.IntervalFormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).month().day()
+        S("formats.\(id).date.interval.days", (date..<later).formatted(interval))
+        let relative = Date.RelativeFormatStyle(presentation: .named, unitsStyle: .wide, locale: locale, calendar: calendar)
+        S("formats.\(id).date.relative", Date.now.addingTimeInterval(-86400 * 2.2).formatted(relative))
+        S("formats.\(id).date.components", (date..<later).formatted(Date.ComponentsFormatStyle(style: .wide, locale: locale, calendar: calendar, fields: [.day, .hour])))
+        S("formats.\(id).int", 1234567.formatted(IntegerFormatStyle<Int>(locale: locale)))
+        S("formats.\(id).int.compact", 1234567.formatted(IntegerFormatStyle<Int>(locale: locale).notation(.compactName)))
+        S("formats.\(id).int.currency", 1234.formatted(IntegerFormatStyle<Int>.Currency(code: "EUR", locale: locale)))
+        S("formats.\(id).double", 1234.56789.formatted(FloatingPointFormatStyle<Double>(locale: locale).precision(.fractionLength(2))))
+        S("formats.\(id).double.percent", 0.4567.formatted(FloatingPointFormatStyle<Double>.Percent(locale: locale)))
+        S("formats.\(id).double.scientific", 123456.0.formatted(FloatingPointFormatStyle<Double>(locale: locale).notation(.scientific)))
+        S("formats.\(id).decimal", Decimal(string: "9876543.21")!.formatted(Decimal.FormatStyle(locale: locale).grouping(.automatic).sign(strategy: .always())))
+        S("formats.\(id).decimal.currency", Decimal(string: "-12.5")!.formatted(Decimal.FormatStyle.Currency(code: "USD", locale: locale).presentation(.fullName)))
+        S("formats.\(id).list", ["a", "b", "c"].formatted(.list(type: .and).locale(locale)))
+        S("formats.\(id).bytes", Int64(1_536_000).formatted(ByteCountFormatStyle(style: .file, locale: locale)))
+        S("formats.\(id).duration.time", Duration.seconds(3725.5).formatted(Duration.TimeFormatStyle(pattern: .hourMinuteSecond, locale: locale)))
+        S("formats.\(id).duration.units", Duration.seconds(93_725).formatted(Duration.UnitsFormatStyle(allowedUnits: [.days, .hours, .minutes], width: .wide).locale(locale)))
+        S("formats.\(id).duration.narrow", Duration.seconds(65).formatted(Duration.UnitsFormatStyle(allowedUnits: [.minutes, .seconds], width: .narrow).locale(locale)))
+        S("formats.\(id).iso8601", date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .colon)))
+        S("formats.\(id).verbatim", date.formatted(Date.VerbatimFormatStyle(format: "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)", locale: locale, timeZone: calendar.timeZone, calendar: calendar)))
+        S("formats.\(id).locale.region", locale.region?.identifier)
+        S("formats.\(id).locale.currency", locale.currency?.identifier)
+        S("formats.\(id).locale.hourCycle", locale.hourCycle.rawValue)
+        S("formats.\(id).locale.measurement", locale.measurementSystem.identifier)
+        S("formats.\(id).locale.numbering", locale.numberingSystem.identifier)
+        S("formats.\(id).locale.language", locale.language.languageCode?.identifier)
+        S("formats.\(id).locale.script", locale.language.script?.identifier)
+    }
+    let components = Locale.Components(identifier: "fr_CA@calendar=buddhist;currency=CHF;hours=h23")
+    S("formats.components.calendar", components.calendar.map { "\($0)" })
+    S("formats.components.currency", components.currency?.identifier)
+    S("formats.components.hourCycle", components.hourCycle?.rawValue)
+    S("formats.components.locale", Locale(components: components).identifier)
+    let english = Locale(identifier: "en_US")
+    S("formats.parse.int", try? Int("1,234", format: IntegerFormatStyle<Int>(locale: english)))
+    S("formats.parse.double", try? Double("12.5%", format: FloatingPointFormatStyle<Double>.Percent(locale: english)))
+    S("formats.parse.decimal", try? Decimal("1,234.5", format: Decimal.FormatStyle(locale: english)))
+    let strategy = Date.ParseStrategy(format: "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)", timeZone: calendar.timeZone)
+    S("formats.parse.date", (try? Date("2024-03-05", strategy: strategy))?.timeIntervalSince1970)
+    S("formats.parse.iso8601", (try? Date("2024-03-05T10:20:30Z", strategy: .iso8601))?.timeIntervalSince1970)
+    S("formats.default.int", 42.formatted().count)
+    S("formats.coding.date", (try? JSONDecoder().decode(Date.FormatStyle.self, from: JSONEncoder().encode(
+        Date.FormatStyle(locale: english, calendar: calendar, timeZone: calendar.timeZone).year()))).map { date.formatted($0) })
+    if #available(macOS 15, *) {
+        let rule = Calendar.RecurrenceRule(calendar: calendar, frequency: .weekly, end: .afterOccurrences(4),
+                                           weekdays: [.every(.monday), .every(.friday)])
+        S("formats.recurrence.weekly", rule.recurrences(of: date).map { Int($0.timeIntervalSince1970) })
+        let monthly = Calendar.RecurrenceRule(calendar: calendar, frequency: .monthly, end: .afterOccurrences(3), daysOfTheMonth: [-1])
+        S("formats.recurrence.monthly", monthly.recurrences(of: date).map { Int($0.timeIntervalSince1970) })
+    }
+}
+
+let sections: [String: () -> Void] = ["formats": formats, "finder": finder, "applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
                                       "system": system, "modern": modern,
                                       "attributed": attributed, "resources": resources]
 if CommandLine.arguments.count < 2 {
-    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications", "finder"].joined(separator: " "))
+    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications", "finder", "formats"].joined(separator: " "))
 } else {
     // where Foundation came from, on stderr as foundation_parity does
     let image = String(cString: class_getImageName(Bundle.self)!)
