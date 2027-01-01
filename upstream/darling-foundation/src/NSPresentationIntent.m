@@ -150,23 +150,64 @@ NSAttributedStringKey const NSPresentationIntentAttributeName = @"NSPresentation
     return _columnAlignments;
 }
 
-// The number of enclosing lists and block quotes. The reference only says
-// that it is the intent's indentation level; counting the blocks that indent
-// their contents is our reading of that.
+// pearOS: as observed on macOS 26.7.2.  A list item and a block quote inside something indent once more than it,
+// lists, headers and code blocks are at the level of what contains them, a paragraph is at 0.
 - (NSInteger)indentationLevel {
-    NSInteger level = 0;
-    for (NSPresentationIntent *intent = self; intent != nil; intent = intent->_parent) {
-        switch (intent->_kind) {
-        case NSPresentationIntentKindOrderedList:
-        case NSPresentationIntentKindUnorderedList:
-        case NSPresentationIntentKindBlockQuote:
-            level++;
-            break;
-        default:
-            break;
-        }
+    switch (_kind) {
+    case NSPresentationIntentKindListItem:
+    case NSPresentationIntentKindBlockQuote:
+        return _parent ? _parent.indentationLevel + 1 : 0;
+    case NSPresentationIntentKindOrderedList:
+    case NSPresentationIntentKindUnorderedList:
+    case NSPresentationIntentKindHeader:
+    case NSPresentationIntentKindCodeBlock:
+        return _parent.indentationLevel;
+    default:
+        return 0;
     }
-    return level;
+}
+
+// pearOS: macOS's description, one line per intent from this one outwards
+- (NSString *)description {
+    static NSString *const names[] = { @"Paragraph", @"Header", @"OrderedList", @"UnorderedList", @"ListItem", @"CodeBlock",
+                                       @"BlockQuote", @"ThematicBreak", @"Table", @"TableHeaderRow", @"TableRow", @"TableCell" };
+    static NSString *const sides[] = { @"left", @"center", @"right" };
+    NSMutableString *s = [NSMutableString stringWithFormat:@"<NSPresentationIntent %p>: %@ (id %ld)", self,
+                                                          (NSUInteger)_kind < 12 ? names[_kind] : @"?", (long)_identity];
+    long level = (long)self.indentationLevel;
+    switch (_kind) {
+    case NSPresentationIntentKindHeader:
+        [s appendFormat:@" (%ld) indent %ld", (long)_value, level];
+        break;
+    case NSPresentationIntentKindCodeBlock:
+        [s appendFormat:@" (%@) indent %ld", _languageHint ? _languageHint : @"no hint", level];
+        break;
+    case NSPresentationIntentKindListItem:
+        [s appendFormat:@" ordinal %ld, indent %ld", (long)_value, level];
+        break;
+    case NSPresentationIntentKindOrderedList:
+    case NSPresentationIntentKindUnorderedList:
+        [s appendFormat:@" indent %ld", level];
+        break;
+    case NSPresentationIntentKindTable: {
+        NSMutableArray *a = [NSMutableArray array];
+        for (NSNumber *n in _columnAlignments) {
+            [a addObject:sides[n.unsignedIntegerValue % 3]];
+        }
+        [s appendFormat:@" %ld columns, alignment %@", (long)_value, [a componentsJoinedByString:@","]];
+        break;
+    }
+    case NSPresentationIntentKindTableRow:
+    case NSPresentationIntentKindTableCell:
+        [s appendFormat:@" # %ld", (long)_value];
+        break;
+    default:
+        break;
+    }
+    if (_parent) {
+        [s appendFormat:@"\n %@", [_parent description]];
+    }
+    return s;
 }
 
 static BOOL objectsEqual(id a, id b) {

@@ -176,11 +176,9 @@ const NSAttributedStringKey NSMarkdownSourcePositionAttributeName = @"NSMarkdown
                  appliesSourcePositionAttributes:options.appliesSourcePositionAttributes
                                          baseURL:baseURL
                                            error:error];
-    if (!result) {
-        [self release];
-        return nil;
-    }
-    return [self initWithAttributedString:result];
+    // pearOS: macOS hands back the mutable string it built, also to NSAttributedString
+    [self release];
+    return [result retain];
 }
 
 - (instancetype)initWithContentsOfMarkdownFileAtURL:(NSURL *)url

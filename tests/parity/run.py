@@ -68,7 +68,7 @@ def main():
         report.append("== %s: %d of %d (Apple exit %s, ours %s)" % (s, ok, len(want), arc, orc))
         for k, v in want.items():
             if got.get(k) != v:
-                report.append("  %s\n    apple: %s\n    ours:  %s" % (k, v[:300], got.get(k, "<not reached>")[:300]))
+                report.append("  %s\n    apple: %s\n    ours:  %s" % (k, v[:3000], got.get(k, "<not reached>")[:3000]))
         if orc != 0:
             report.append("  stderr: " + "\n  stderr: ".join(oerr.strip().split("\n")[:12]))
     report.append("equal %d of %d" % (equal, total))

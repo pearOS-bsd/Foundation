@@ -116,3 +116,16 @@ volume group).
 `NSKeyValueObserving.m`: observing an NSURL does not swap its class (Terminal observes one).
 `NSXPCConnection.m`: `-[NSXPCListener _setQueue:]` (System Settings).
 `ours/port/src/PearCategories.m`: private formatter methods NSCell asks (observed on macOS 26.7.2).
+
+## upstream/swift-cmark (headers only)
+`swiftlang/swift-cmark`, branch `gfm`, commit 437611671145d47e6d9679761b8a5987766f4ae5 (BSD-2-Clause and the other
+licences in `COPYING`): the public headers, unchanged, so that `ours/port/src/PearMarkdown.m` can call
+`/usr/lib/libcmark-gfm.dylib` (macOS's; on pearOS built from the same commit by `thirdparty/cache-libs`).
+
+## upstream/darling-foundation: Markdown
+`NSPresentationIntent.m`: `indentationLevel` and `description` as macOS 26.7.2.  `NSAttributedStringMarkdown.m`: the
+initializer returns the mutable string the parser built, as macOS does.
+
+## upstream/swift-foundation: Markdown attributes
+`FoundationAttributes.swift`: the `presentationIntent`, `markdownSourcePosition` and `inflectionAlternative` members of
+the Foundation scope, whose types are ours (`ours/port/swift/Markdown.swift`).
