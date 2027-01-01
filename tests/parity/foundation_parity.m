@@ -1090,6 +1090,63 @@ static void searchPaths(void) {
     }
 }
 
+// what AppKit and Terminal need of an unarchiver and of an observed URL
+@interface NSKeyedUnarchiver (ParityIdentifier)
+- (unsigned int)_currentUniqueIdentifier;
+@end
+
+@interface ParityDidDecode : NSObject <NSKeyedUnarchiverDelegate>
+@property (retain) NSMutableArray *seen;
+@end
+@implementation ParityDidDecode
+- (id)unarchiver:(NSKeyedUnarchiver *)u didDecodeObject:(id)o {
+    [self.seen addObject:[NSString stringWithFormat:@"%u", [u _currentUniqueIdentifier]]];
+    return o;
+}
+@end
+
+@interface ParityURLWatcher : NSObject
+@property (retain) NSURL *url;
+@end
+@implementation ParityURLWatcher
+- (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x {}
+@end
+
+static void observed(void) {
+    NSData *d = [NSKeyedArchiver archivedDataWithRootObject:@[ [NSMutableArray arrayWithObject:@1], @{ @"k" : @2 } ]
+                                      requiringSecureCoding:NO error:NULL];
+    ParityDidDecode *watch = [[ParityDidDecode alloc] init];
+    watch.seen = [NSMutableArray array];
+    NSKeyedUnarchiver *u = [[NSKeyedUnarchiver alloc] initForReadingFromData:d error:NULL];
+    u.requiresSecureCoding = NO;
+    u.delegate = watch;
+    [u decodeObjectForKey:NSKeyedArchiveRootObjectKey];
+    line(@"identifiers", [watch.seen componentsJoinedByString:@" "]);
+
+    ParityURLWatcher *w = [[ParityURLWatcher alloc] init];
+    w.url = [NSURL URLWithString:@"file://host/tmp/a"];
+    [w addObserver:w forKeyPath:@"url.host" options:0 context:NULL];
+    line(@"observed url.host", w.url.host);
+    line(@"observed url.absolute", w.url.absoluteURL.absoluteString);
+    w.url = [NSURL URLWithString:@"file://other/tmp/b"];
+    line(@"changed url.host", w.url.host);
+    [w removeObserver:w forKeyPath:@"url.host"];
+    line(@"removed", @"yes");
+
+    NSNumberFormatter *attr = [[NSNumberFormatter alloc] init];
+    attr.textAttributesForNegativeValues = @{ @"a" : @1 };
+    id values[] = { @1, @-1, @0, [NSDate date], @"x", [NSDateComponents new], nil };
+    NSArray *fs = @[ [NSByteCountFormatter new], [NSNumberFormatter new], attr, [NSDateFormatter new],
+                     [NSDateComponentsFormatter new], [NSMeasurementFormatter new] ];
+    for (NSFormatter *f in fs) {
+        SEL s = sel_registerName("_mayDecorateAttributedStringForObjectValue:");
+        BOOL (*send)(id, SEL, id) = (void *)[f methodForSelector:s];
+        NSMutableString *r = [NSMutableString string];
+        for (int i = 0; i < 7; i++) [r appendFormat:@"%d", send(f, s, values[i])];
+        line(NSStringFromClass([f class]), r);
+    }
+}
+
 // where the classes of this process come from, so that a run that silently used Apple's is noticed
 static void origin(void) {
     Dl_info di;
@@ -1104,7 +1161,7 @@ int main(int argc, char **argv) {
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
         {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing}, {"timers", timers}, {"attributedPrivate", attributedPrivate},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
-        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents}, {"searchPaths", searchPaths},
+        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents}, {"searchPaths", searchPaths}, {"observed", observed},
     };
     for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {
         if (argc < 2) {

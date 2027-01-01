@@ -114,3 +114,5 @@ table measured on macOS 26.7.2) is built instead, so the trash (102) and the hom
 volume group).
 `NSKeyedUnarchiver.m`, `NSKeyedArchiver.h`: `_currentUniqueIdentifier` as macOS (Terminal's nib loading).
 `NSKeyValueObserving.m`: observing an NSURL does not swap its class (Terminal observes one).
+`NSXPCConnection.m`: `-[NSXPCListener _setQueue:]` (System Settings).
+`ours/port/src/PearCategories.m`: private formatter methods NSCell asks (observed on macOS 26.7.2).

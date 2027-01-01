@@ -120,6 +120,28 @@ extension String {
         self = keyAndValue.arguments.isEmpty ? format.replacingOccurrences(of: "%%", with: "%")
             : String(format: format, locale: locale, arguments: keyAndValue.arguments)
     }
+
+    public struct LocalizationOptions {
+        /// Values to format with, in place of the ones interpolated into the key.
+        public var replacements: [any CVarArg]?
+        /// SPI (System Settings): the localization to read, in place of the one the process runs in.
+        public var _localization: String?
+
+        public init() {}
+    }
+
+    public init(localized keyAndValue: String.LocalizationValue, options: String.LocalizationOptions,
+                table: String? = nil, bundle: Bundle? = nil, locale: Locale = .current, comment: StaticString? = nil) {
+        var source = bundle ?? Bundle.main
+        if let localization = options._localization, let path = source.path(forResource: localization, ofType: "lproj"),
+           let localized = Bundle(path: path) {
+            source = localized
+        }
+        let format = source.localizedString(forKey: keyAndValue.key, value: keyAndValue.key, table: table)
+        let arguments = options.replacements ?? keyAndValue.arguments
+        self = arguments.isEmpty ? format.replacingOccurrences(of: "%%", with: "%")
+            : String(format: format, locale: locale, arguments: arguments)
+    }
 }
 
 extension Locale {

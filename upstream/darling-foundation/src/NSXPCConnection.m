@@ -1497,6 +1497,25 @@ static const void *peerBplistVersionKey = &peerBplistVersionKey;
     _queue = dispatch_queue_create([@"org.darlinghq.Foundation.NSXPCListener." stringByAppendingString: serviceName].UTF8String, dispatch_queue_attr_make_with_autorelease_frequency(NULL, DISPATCH_AUTORELEASE_FREQUENCY_WORK_ITEM));
 }
 
+// Modified for pearOS: the private -_setQueue: of a listener (System Settings sets one): new peers are accepted on it.
+- (void)_setQueue: (dispatch_queue_t)queue
+{
+    if (queue == NULL)
+        [NSException raise: NSInvalidArgumentException format: @"The queue of a listener is NULL"];
+    dispatch_queue_t old;
+    @synchronized(self) {
+        if (queue == _queue)
+            return;
+        dispatch_retain(queue);
+        if (_xpcConnection != NULL)
+            xpc_connection_set_target_queue(_xpcConnection, queue);
+        old = _queue;
+        _queue = queue;
+    }
+    if (old != NULL)
+        dispatch_release(old);
+}
+
 static void process_connection(NSXPCListener* self, xpc_connection_t connection) {
     // The peers of an anonymous or Mach service listener are checked by libxpc;
     // those of the service listener come from xpc_main and are checked here.

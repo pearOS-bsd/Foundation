@@ -406,3 +406,38 @@ extern void objc_destroyWeak(id *location);
     return result;
 }
 @end
+
+// Private, asked by NSCell of a formatter (Disk Utility's text fields): may -attributedStringForObjectValue: give one
+// for this value.  Answers observed on macOS 26.7.2.
+@implementation NSFormatter (PearDecorate)
+- (BOOL)_mayDecorateAttributedStringForObjectValue:(id)value { return YES; }
+// NSCell keeps an attributed string while this number stays the same; -1: keep none.  (Apple counts the settings
+// changes of its number and date formatters; asking again each time gives the same strings.)
+- (long long)_cacheGenerationCount { return -1; }
+@end
+
+@implementation NSByteCountFormatter (PearDecorate)
+- (BOOL)_mayDecorateAttributedStringForObjectValue:(id)value {
+    return value != nil && ![value isKindOfClass:[NSNumber class]];
+}
+@end
+
+@implementation NSNumberFormatter (PearDecorate)
+- (BOOL)_mayDecorateAttributedStringForObjectValue:(id)value {
+    if (![value isKindOfClass:[NSNumber class]]) return value != nil;
+    NSComparisonResult sign = [value compare:@0];
+    NSDictionary *attributes = sign == NSOrderedAscending ? self.textAttributesForNegativeValues
+        : sign == NSOrderedDescending ? self.textAttributesForPositiveValues : self.textAttributesForZero;
+    return attributes.count != 0;
+}
+@end
+
+@implementation NSDateComponentsFormatter (PearDecorate)
+- (BOOL)_mayDecorateAttributedStringForObjectValue:(id)value {
+    return value != nil && ![value isKindOfClass:[NSDateComponents class]];
+}
+@end
+
+@implementation NSDateFormatter (PearDecorate)
+- (BOOL)_mayDecorateAttributedStringForObjectValue:(id)value { return ![value isKindOfClass:[NSDate class]]; }
+@end
