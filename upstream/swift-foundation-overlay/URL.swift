@@ -130,6 +130,9 @@ public struct URLResourceValues {
     public var applicationIsScriptable: Bool? { return _get(.applicationIsScriptableKey) }
 #endif
     
+    // Modified for pearOS: isPurgeable
+    public var isPurgeable: Bool? { return _get(URLResourceKey("NSURLIsPurgeableKey")) }
+
     /// True for system-immutable resources.
     public var isSystemImmutable: Bool? { return _get(.isSystemImmutableKey) }
     
