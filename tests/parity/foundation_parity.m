@@ -371,6 +371,97 @@ static void connections(void) {
     line(@"invalidation-order", [NSString stringWithFormat:@"additional %d public %d", additional, public]);
 }
 
+// the private delegate of a connection takes incoming messages and replies and invokes them itself
+@protocol PearEcho
+- (void)echo:(NSString *)text reply:(void (^)(NSString *))reply;
+@end
+
+@interface PearEchoServer : NSObject <PearEcho, NSXPCListenerDelegate> {
+@public
+    id invocationDelegate;
+    NSXPCConnection *peer;
+}
+@end
+
+@interface PearInvoker : NSObject {
+@public
+    dispatch_queue_t queue;
+    int messages, replies;
+}
+@end
+@implementation PearInvoker
+- (void)connection:(NSXPCConnection *)connection handleInvocation:(NSInvocation *)invocation isReply:(BOOL)isReply {
+    if (isReply) replies++; else messages++;
+    [invocation retainArguments];      // as ViewBridge does: the connection does not
+    dispatch_async(queue, ^{ [invocation invoke]; });
+}
+@end
+
+@implementation PearEchoServer
+- (void)echo:(NSString *)text reply:(void (^)(NSString *))reply { reply([text uppercaseString]); }
+- (BOOL)listener:(NSXPCListener *)listener shouldAcceptNewConnection:(NSXPCConnection *)connection {
+    connection.exportedInterface = [NSXPCInterface interfaceWithProtocol:@protocol(PearEcho)];
+    connection.exportedObject = self;
+    [(id)connection setDelegate:invocationDelegate];
+    peer = [connection retain];
+    [connection resume];
+    return YES;
+}
+@end
+
+static void delegates(void) {
+    PearInvoker *invoker = [PearInvoker new];
+    invoker->queue = dispatch_queue_create("pear.invoker", NULL);
+    PearEchoServer *server = [PearEchoServer new];
+    server->invocationDelegate = invoker;
+    NSXPCListener *listener = [NSXPCListener anonymousListener];
+    listener.delegate = server;
+    [listener resume];
+    NSXPCConnection *c = [[NSXPCConnection alloc] initWithListenerEndpoint:listener.endpoint];
+    c.remoteObjectInterface = [NSXPCInterface interfaceWithProtocol:@protocol(PearEcho)];
+    [(id)c setDelegate:invoker];
+    [c resume];
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    __block NSString *answer = nil;
+    __block int onQueue = 0;
+    [[c remoteObjectProxy] echo:@"pear" reply:^(NSString *text) {
+        answer = [text copy];
+        onQueue = !strcmp(dispatch_queue_get_label(DISPATCH_CURRENT_QUEUE_LABEL), "pear.invoker");
+        dispatch_semaphore_signal(done);
+    }];
+    long timedOut = dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
+    line(@"echo", [NSString stringWithFormat:@"%ld %@", timedOut, answer]);
+    line(@"handled", [NSString stringWithFormat:@"messages %d replies %d on-queue %d", invoker->messages,
+                                                invoker->replies, onQueue]);
+    [c invalidate];
+    [listener invalidate];
+}
+
+// the spell checker's record of a key press
+@interface NSTextCheckingKeyEvent : NSObject <NSSecureCoding>
+- (instancetype)initWithKeyboardLayoutType:(long)type keyboardType:(unsigned long)keyboard identifier:(NSString *)identifier
+                           primaryLanguage:(NSString *)language flags:(unsigned long)flags timestamp:(double)time
+                                characters:(NSString *)characters charactersIgnoringModifiers:(NSString *)unmodified;
+@end
+
+static void keyevents(void) {
+    Class class = NSClassFromString(@"NSTextCheckingKeyEvent");
+    for (long type = -1; type < 4; type++) {
+        id e = [[class alloc] initWithKeyboardLayoutType:type keyboardType:40 identifier:@"com.apple.keylayout.US"
+                                         primaryLanguage:@"en" flags:256 timestamp:1234567.8912345 characters:@"A"
+                             charactersIgnoringModifiers:@"a"];
+        line([NSString stringWithFormat:@"event%ld", type],
+             [NSString stringWithFormat:@"%@ | %lu", e, (unsigned long)[e hash]]);
+        NSData *data = [NSKeyedArchiver archivedDataWithRootObject:e requiringSecureCoding:YES error:NULL];
+        id back = [NSKeyedUnarchiver unarchivedObjectOfClass:class fromData:data error:NULL];
+        id other = [[class alloc] initWithKeyboardLayoutType:type keyboardType:41 identifier:@"com.apple.keylayout.US"
+                                             primaryLanguage:@"en" flags:256 timestamp:1234567.8912345 characters:@"A"
+                                 charactersIgnoringModifiers:@"a"];
+        line([NSString stringWithFormat:@"round%ld", type],
+             [NSString stringWithFormat:@"%d %d %@", [back isEqual:e], [other isEqual:e], back]);
+    }
+}
+
 // extension discovery: an extension point nothing provides
 @interface NSExtension : NSObject
 + (id)beginMatchingExtensionsWithAttributes:(NSDictionary *)attributes completion:(void (^)(NSArray *, NSError *))completion;
@@ -457,6 +548,9 @@ static void urls(void) {
     NSURLComponents *c = [NSURLComponents componentsWithString:@"https://u:p@host.example:81/a%20b?q=1&r=%26#f"];
     S("scheme", c.scheme); S("host", c.host); S("port", c.port); S("path", c.path); S("query", c.query);
     S("items", c.queryItems);
+    S("itemClass", NSStringFromClass([[NSURLQueryItem queryItemWithName:@"a" value:nil] class]));
+    S("itemAlone", [NSURLQueryItem queryItemWithName:@"a" value:nil]);
+    S("itemsEncoded", c.percentEncodedQueryItems);
     c.queryItems = @[ [NSURLQueryItem queryItemWithName:@"n" value:@"v w&"] ];
     S("string", c.string);
     NSURL *u = [NSURL URLWithString:@"b/c.txt" relativeToURL:[NSURL URLWithString:@"http://h/a/"]];
@@ -698,7 +792,7 @@ int main(int argc, char **argv) {
     static const struct { const char *name; void (*run)(void); } sections[] = {
         {"strings", strings}, {"paths", paths}, {"numbers", numbers}, {"collections", collections}, {"errors", errors},
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
-        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections},
+        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
         {"categories", categories}, {"orthography", orthography}, {"xpccoder", xpccoder},
     };

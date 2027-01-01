@@ -87,7 +87,7 @@
 @implementation _NSDispatchData
 @end
 
-// LaunchServices sets a delegate on its connections (a private property of macOS); it is kept, nothing calls it
+// the private delegate of a connection (LaunchServices and ViewBridge set one); NSXPCConnection.m calls it
 @interface NSXPCConnection (PearDelegate)
 @end
 @implementation NSXPCConnection (PearDelegate)
@@ -269,10 +269,6 @@ static void splice(NSRLEArray *a, NSRange range, id object, NSUInteger length, B
 @interface NSEmojiCheckingResult : NSTextCheckingResult
 @end
 @implementation NSEmojiCheckingResult
-@end
-@interface NSTextCheckingKeyEvent : NSObject
-@end
-@implementation NSTextCheckingKeyEvent
 @end
 @interface NSZipFileArchive : NSObject
 @end

@@ -1060,7 +1060,28 @@ OBJC_PROTOCOL_IMPL_POP
 
 @end
 
+// pearOS: every query item is of this private subclass, as on macOS
+@interface _NSSwiftURLQueryItem : NSURLQueryItem
+@end
+
 @implementation NSURLQueryItem
+
++ (instancetype)allocWithZone:(NSZone *)zone
+{
+    if (self == [NSURLQueryItem class])
+        return [_NSSwiftURLQueryItem allocWithZone:zone];
+    return [super allocWithZone:zone];
+}
+
+- (NSString *)description
+{
+    return [NSString stringWithFormat:@"<%@ %p> {name = %@, value = %@}", [self class], self, _name, _value];
+}
+
+- (Class)classForCoder
+{
+    return [NSURLQueryItem class];
+}
 
 + (instancetype)queryItemWithName:(NSString *)name value:(NSString *)value
 {
@@ -1145,4 +1166,7 @@ OBJC_PROTOCOL_IMPL_POP
     [super dealloc];
 }
 
+@end
+
+@implementation _NSSwiftURLQueryItem
 @end

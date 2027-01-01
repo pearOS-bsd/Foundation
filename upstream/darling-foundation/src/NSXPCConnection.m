@@ -191,6 +191,10 @@ extern void xpc_connection_set_target_uid(xpc_connection_t, uid_t);
 
 static char userInfoKey, additionalInvalidationHandlerKey;
 
+@protocol PearXPCConnectionDelegate
+- (void)connection:(NSXPCConnection*)connection handleInvocation:(NSInvocation*)invocation isReply:(BOOL)isReply;
+@end
+
 @implementation NSXPCConnection
 
 @synthesize serviceName = _serviceName;
@@ -651,6 +655,17 @@ static char userInfoKey, additionalInvalidationHandlerKey;
 static xpc_object_t __NSXPCCONNECTION_IS_WAITING_FOR_A_SYNCHRONOUS_REPLY__
 (xpc_connection_t connection, xpc_object_t message) {
     return xpc_connection_send_message_with_reply_sync(connection, message);
+}
+
+// pearOS: a connection's delegate may take an incoming message or a reply and invoke it itself, later and on another
+// thread (ViewBridge moves both to the main thread). As on macOS 26.7.2: connection:handleInvocation:isReply:
+
+static BOOL delegateTakes(NSXPCConnection* connection, NSInvocation* invocation, BOOL isReply) {
+    id delegate = [(id)connection delegate];
+    if (![delegate respondsToSelector: @selector(connection:handleInvocation:isReply:)])
+        return NO;
+    [(id<PearXPCConnectionDelegate>)delegate connection: connection handleInvocation: invocation isReply: isReply];
+    return YES;
 }
 
 static void __NSXPCCONNECTION_IS_CALLING_OUT_TO_ERROR_BLOCK__(void (^errorBlock)(NSError*), NSError* error) {
@@ -1203,7 +1218,8 @@ static xpc_object_t __NSXPCCONNECTION_IS_CREATING_REPLY__(xpc_object_t original)
         [progress becomeCurrentWithPendingUnitCount: 1];
     }
 
-    __NSXPCCONNECTION_IS_CALLING_OUT_TO_EXPORTED_OBJECT__(invocation);
+    if (!delegateTakes(self, invocation, NO))
+        __NSXPCCONNECTION_IS_CALLING_OUT_TO_EXPORTED_OBJECT__(invocation);
 
     if (progressShouldBecomeCurrent) {
         [progress resignCurrent];
@@ -1260,7 +1276,8 @@ static xpc_object_t __NSXPCCONNECTION_IS_CREATING_REPLY__(xpc_object_t original)
 
     // no @catch: what the caller's reply block raises stays with the caller
     @try {
-        __NSXPCCONNECTION_IS_CALLING_OUT_TO_REPLY_BLOCK__(invocation);
+        if (!delegateTakes(self, invocation, YES))
+            __NSXPCCONNECTION_IS_CALLING_OUT_TO_REPLY_BLOCK__(invocation);
     } @finally {
         _CFSetTSD(__CFTSDKeyNSXPCCurrentConnection, previousConnection, NULL);
         if (replyInfo.cleanupBlock) {
