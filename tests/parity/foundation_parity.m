@@ -549,6 +549,44 @@ static void textresults(void) {
     line(@"inPlace", [NSString stringWithFormat:@"%d %@", did, NSStringFromRange(spell.range)]);
 }
 
+// what UIFoundation's text storage is built on reports every change through edited:range:changeInLength:
+static NSMutableString *edits;
+
+@interface PearEdits : NSObject
+@end
+@implementation PearEdits
+- (void)edited:(NSUInteger)mask range:(NSRange)range changeInLength:(NSInteger)delta {
+    [edits appendFormat:@"[%lu %@ %ld]", (unsigned long)mask, NSStringFromRange(range), (long)delta];
+}
+@end
+
+static void editing(void) {
+    Class sub = objc_allocateClassPair(NSClassFromString(@"NSConcreteMutableAttributedString"), "PearEditedString", 0);
+    Method m = class_getInstanceMethod([PearEdits class], @selector(edited:range:changeInLength:));
+    class_addMethod(sub, method_getName(m), method_getImplementation(m), method_getTypeEncoding(m));
+    objc_registerClassPair(sub);
+    NSAttributedString *other = [[NSAttributedString alloc] initWithString:@"XY" attributes:@{@"k": @1}];
+    void (^check)(NSString *, void (^)(NSMutableAttributedString *)) = ^(NSString *name, void (^change)(NSMutableAttributedString *)) {
+        edits = [NSMutableString string];
+        NSMutableAttributedString *s = [[sub alloc] initWithString:@"hello world"];
+        [edits appendString:@" "];
+        change(s);
+        line(name, [NSString stringWithFormat:@"%@ %@", edits, s.string]);
+    };
+    check(@"replace", ^(NSMutableAttributedString *s) { [s replaceCharactersInRange:NSMakeRange(1, 2) withString:@"ABC"]; });
+    check(@"empty", ^(NSMutableAttributedString *s) { [s replaceCharactersInRange:NSMakeRange(0, 0) withString:@""]; });
+    check(@"set", ^(NSMutableAttributedString *s) { [s setAttributes:@{@"k": @2} range:NSMakeRange(2, 3)]; });
+    check(@"setNothing", ^(NSMutableAttributedString *s) { [s setAttributes:@{} range:NSMakeRange(2, 0)]; });
+    check(@"add", ^(NSMutableAttributedString *s) { [s addAttribute:@"k" value:@3 range:NSMakeRange(0, 4)]; });
+    check(@"remove", ^(NSMutableAttributedString *s) { [s removeAttribute:@"k" range:NSMakeRange(0, 4)]; });
+    check(@"attributed", ^(NSMutableAttributedString *s) { [s replaceCharactersInRange:NSMakeRange(1, 2) withAttributedString:other]; });
+    check(@"insert", ^(NSMutableAttributedString *s) { [s insertAttributedString:other atIndex:2]; });
+    check(@"append", ^(NSMutableAttributedString *s) { [s appendAttributedString:other]; });
+    check(@"delete", ^(NSMutableAttributedString *s) { [s deleteCharactersInRange:NSMakeRange(1, 2)]; });
+    check(@"setAll", ^(NSMutableAttributedString *s) { [s setAttributedString:other]; });
+    check(@"mutableString", ^(NSMutableAttributedString *s) { [s.mutableString appendString:@"zz"]; });
+}
+
 // extension discovery: an extension point nothing provides
 @interface NSExtension : NSObject
 + (id)beginMatchingExtensionsWithAttributes:(NSDictionary *)attributes completion:(void (^)(NSArray *, NSError *))completion;
@@ -879,7 +917,7 @@ int main(int argc, char **argv) {
     static const struct { const char *name; void (*run)(void); } sections[] = {
         {"strings", strings}, {"paths", paths}, {"numbers", numbers}, {"collections", collections}, {"errors", errors},
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
-        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults},
+        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
         {"categories", categories}, {"orthography", orthography}, {"xpccoder", xpccoder},
     };

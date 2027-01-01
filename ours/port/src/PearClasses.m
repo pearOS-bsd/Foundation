@@ -18,7 +18,9 @@
 @end
 
 // The concrete mutable attributed string UIFoundation's text storage is built on: the primitives, over one of
-// CoreFoundation's.  A subclass overrides them and calls through.
+// CoreFoundation's.  A subclass overrides them and calls through.  Every change is told to edited:range:changeInLength:
+// as on macOS (mask 1: attributes, 2: characters, both for an attributed replacement): it does nothing here, and
+// UIFoundation's notifying subclass hands it to the text storage, which moves the insertion point by it.
 @interface NSConcreteMutableAttributedString : NSMutableAttributedString {
     CFMutableAttributedStringRef _storage;
 }
@@ -29,19 +31,40 @@
     if (string.length) {
         CFAttributedStringReplaceString(_storage, CFRangeMake(0, 0), (CFStringRef)string);
         if (attributes) CFAttributedStringSetAttributes(_storage, CFRangeMake(0, string.length), (CFDictionaryRef)attributes, true);
+        [self edited:2 range:NSMakeRange(0, 0) changeInLength:string.length];
     }
     return self;
 }
+- (void)edited:(NSUInteger)mask range:(NSRange)range changeInLength:(NSInteger)delta {}
 - (instancetype)init { return [self initWithString:@"" attributes:nil]; }
 - (instancetype)initWithString:(NSString *)string { return [self initWithString:string attributes:nil]; }
 - (instancetype)initWithAttributedString:(NSAttributedString *)other {
-    self = [self initWithString:other.string attributes:nil];
-    NSUInteger length = other.length;
+    _storage = CFAttributedStringCreateMutable(NULL, 0);
+    [self pearReplace:NSMakeRange(0, 0) with:other];
+    return self;
+}
+- (void)pearReplace:(NSRange)replaced with:(NSAttributedString *)other {
+    NSString *string = [[other.string copy] autorelease];
+    CFAttributedStringReplaceString(_storage, CFRangeMake(replaced.location, replaced.length), (CFStringRef)(string ?: @""));
+    NSUInteger length = string.length;
     for (NSRange range = NSMakeRange(0, 0); NSMaxRange(range) < length;) {
         NSDictionary *attributes = [other attributesAtIndex:NSMaxRange(range) effectiveRange:&range];
-        CFAttributedStringSetAttributes(_storage, CFRangeMake(range.location, range.length), (CFDictionaryRef)attributes, true);
+        CFAttributedStringSetAttributes(_storage, CFRangeMake(replaced.location + range.location, range.length),
+                                        (CFDictionaryRef)attributes, true);
     }
-    return self;
+}
+- (void)replaceCharactersInRange:(NSRange)range withAttributedString:(NSAttributedString *)other {
+    // a subclass with primitives of its own gets the change through them
+    if ([self methodForSelector:@selector(replaceCharactersInRange:withString:)] !=
+        [NSConcreteMutableAttributedString instanceMethodForSelector:@selector(replaceCharactersInRange:withString:)]) {
+        [super replaceCharactersInRange:range withAttributedString:other];
+        return;
+    }
+    [self pearReplace:range with:other];
+    [self edited:3 range:range changeInLength:(NSInteger)other.length - (NSInteger)range.length];
+}
+- (void)deleteCharactersInRange:(NSRange)range {
+    [self replaceCharactersInRange:range withAttributedString:[[[NSAttributedString alloc] initWithString:@""] autorelease]];
 }
 - (void)dealloc {
     if (_storage) CFRelease(_storage);
@@ -57,11 +80,15 @@
     return attributes;
 }
 - (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string {
+    NSInteger delta = (NSInteger)string.length - (NSInteger)range.length;
     CFAttributedStringReplaceString(_storage, CFRangeMake(range.location, range.length), (CFStringRef)string);
+    [self edited:2 range:range changeInLength:delta];
 }
 - (void)setAttributes:(NSDictionary *)attributes range:(NSRange)range {
     CFAttributedStringSetAttributes(_storage, CFRangeMake(range.location, range.length),
                                     (CFDictionaryRef)(attributes ?: @{}), true);
+    if (range.length)
+        [self edited:1 range:range changeInLength:0];
 }
 @end
 
