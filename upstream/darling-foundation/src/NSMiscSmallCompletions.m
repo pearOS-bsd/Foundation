@@ -26,6 +26,11 @@
 #include <stdlib.h>
 #include <xlocale.h>
 
+extern uint32_t NSOrthographyFlagsForDominantScriptAndLanguageMap(NSString *script, NSDictionary *map);
+@interface NSOrthography (PearFlags)
++ (id)orthographyWithFlags:(uint32_t)flags;
+@end
+
 #pragma mark - NSScanner, NSIndexPath, NSMutableData, NSOrthography
 
 @implementation NSScanner (DarlingHexFloatCompletions)
@@ -180,7 +185,12 @@ static BOOL DarlingIsAlphaScriptSubtag(NSString *subtag)
         NSDictionary *scripts = [NSDictionary dictionaryWithObjects:(id[]){ @"Cyrl", @"Cyrl", @"Cyrl", @"Cyrl", @"Cyrl", @"Cyrl", @"Arab", @"Arab", @"Arab", @"Arab", @"Arab", @"Arab", @"Hebr", @"Hebr", @"Grek", @"Hans", @"Jpan", @"Kore", @"Deva", @"Deva", @"Deva", @"Thai", @"Beng", @"Taml", @"Telu", @"Knda", @"Mlym", @"Gujr", @"Orya", @"Sinh", @"Mymr", @"Khmr", @"Laoo", @"Geor", @"Armn", @"Ethi", @"Tibt" } forKeys:(id[]){ @"ru", @"uk", @"bg", @"mk", @"be", @"kk", @"ar", @"fa", @"ur", @"ps", @"pa", @"sd", @"he", @"iw", @"el", @"zh", @"ja", @"ko", @"hi", @"mr", @"ne", @"th", @"bn", @"ta", @"te", @"kn", @"ml", @"gu", @"or", @"si", @"my", @"km", @"lo", @"ka", @"hy", @"am", @"bo" } count:37];
         script = [scripts objectForKey:code] ?: @"Latn";
     }
-    return [self orthographyWithDominantScript:script languageMap:[NSDictionary dictionaryWithObjects:(id[]){ [NSArray arrayWithObjects:(id[]){ language } count:1] } forKeys:(id[]){ script } count:1]];
+    // an orthography that fits in the flags is the simple one, as on macOS
+    NSDictionary *map = [NSDictionary dictionaryWithObjects:(id[]){ [NSArray arrayWithObjects:(id[]){ language } count:1] } forKeys:(id[]){ script } count:1];
+    uint32_t flags = NSOrthographyFlagsForDominantScriptAndLanguageMap(script, map);
+    if (flags)
+        return [NSClassFromString(@"NSSimpleOrthography") orthographyWithFlags:flags];
+    return [self orthographyWithDominantScript:script languageMap:map];
 }
 
 @end

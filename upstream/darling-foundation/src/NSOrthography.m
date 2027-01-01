@@ -13,9 +13,11 @@
 #import <Foundation/NSString.h>
 #import "NSObjectInternal.h"
 
-typedef NS_OPTIONS(NSUInteger, NSOrthographyFlags) {
-	__some_enum_elem_to_keep_compiler_happy
-};
+// pearOS: the flags are 32 bits, as on macOS; ours/port/src/PearTextServices.m reads and makes them
+typedef uint32_t NSOrthographyFlags;
+extern NSString *NSOrthographyDominantScriptForFlags(uint32_t flags);
+extern NSString *NSOrthographyDominantLanguageForFlags(uint32_t flags);
+extern uint32_t NSOrthographyFlagsForDominantScriptAndLanguageMap(NSString *script, NSDictionary *map);
 
 @interface NSComplexOrthography : NSOrthography
 {
@@ -89,6 +91,8 @@ typedef NS_OPTIONS(NSUInteger, NSOrthographyFlags) {
 
 - (NSArray *)allScripts
 {
+    if (![self dominantScript])
+        return [NSArray array];
     NSArray *scripts = [[self languageMap] allKeys];
     NSMutableArray *all = [[NSMutableArray alloc] initWithArray:scripts];
     NSString *dominant = [self dominantScript];
@@ -160,7 +164,24 @@ typedef NS_OPTIONS(NSUInteger, NSOrthographyFlags) {
 
 - (NSUInteger)hash
 {
-    return [self orthographyFlags] ^ [[self dominantScript] hash] ^ [[self languageMap] hash];
+    NSUInteger flags = [self orthographyFlags];
+    return flags ? flags : [[self dominantScript] hash] ^ [[self languageMap] hash];
+}
+
+- (NSString *)description
+{
+    NSString *script = [self dominantScript];
+    NSArray *languages = [self languagesForScript:script];
+    NSString *language = [self dominantLanguage];
+    if ([languages count] == 2)
+        language = [NSString stringWithFormat:@"%@ and %@", language, [languages objectAtIndex:1]];
+    else if ([languages count] > 2)
+        language = [NSString stringWithFormat:@"%@ and %lu other languages", language, (unsigned long)[languages count] - 1];
+    NSUInteger all = [[self allScripts] count], others = all ? all - 1 : 0;
+    NSString *rest = others == 0 ? @""
+        : others == 1 ? [NSString stringWithFormat:@", plus %@", [[self allScripts] objectAtIndex:1]]
+                      : [NSString stringWithFormat:@", plus %lu other scripts", (unsigned long)others];
+    return [NSString stringWithFormat:@"<%@: %p>{%@->%@%@}", [self class], self, script, language, rest];
 }
 
 - (id)copyWithZone:(NSZone *)zone
@@ -206,7 +227,112 @@ typedef NS_OPTIONS(NSUInteger, NSOrthographyFlags) {
 @end
 
 
+// pearOS: an orthography that is only its flags: one language for each of Latn, Cyrl, Arab and Deva, and one more
+// script with its usual language
+static const struct { uint32_t script, mask; } simpleFields[] = {
+    {6, 0xffu}, {8, 0x1fu << 8}, {11, 0x1fu << 13}, {12, 0xfu << 18},
+};
+
 @implementation NSSimpleOrthography
+
++ (BOOL)supportsSecureCoding
+{
+    return YES;
+}
+
++ (id)orthographyWithFlags:(NSOrthographyFlags)flags
+{
+    return [[[self alloc] initWithFlags:flags] autorelease];
+}
+
+- (id)initWithFlags:(NSOrthographyFlags)flags
+{
+    if (flags == 0)
+    {
+        [self release];
+        [NSException raise:NSInvalidArgumentException format:@"Invalid orthographyFlags=0 in -[NSSimpleOrthography initWithFlags:]"];
+    }
+    if ((self = [super init]))
+        _orthographyFlags = flags;
+    return self;
+}
+
+- (NSOrthographyFlags)orthographyFlags
+{
+    return _orthographyFlags;
+}
+
+- (NSString *)dominantScript
+{
+    return NSOrthographyDominantScriptForFlags(_orthographyFlags);
+}
+
+// the scripts of the flags, the dominant one first
+- (NSArray *)pearScriptsAndLanguages:(NSMutableDictionary *)map
+{
+    uint32_t flags = _orthographyFlags, dominant = flags >> 27, other = (flags >> 22) & 0x1f;
+    NSMutableArray *order = [NSMutableArray array];
+    BOOL tabled = NO;
+    for (int i = 0; i < 4; i++)
+    {
+        uint32_t script = simpleFields[i].script, field = flags & simpleFields[i].mask;
+        tabled |= script == dominant;
+        if (!field)
+            continue;
+        uint32_t one = script << 27 | field;
+        NSString *name = NSOrthographyDominantScriptForFlags(one);
+        NSString *language = NSOrthographyDominantLanguageForFlags(one);
+        [map setObject:[NSArray arrayWithObject:language ? language : @"und"] forKey:name];
+        [order insertObject:name atIndex:script == dominant ? 0 : [order count]];
+    }
+    uint32_t more[2] = { tabled ? 0 : dominant, other };
+    for (int i = 0; i < 2; i++)
+    {
+        if (!more[i])
+            continue;
+        NSString *name = NSOrthographyDominantScriptForFlags(more[i] << 27);
+        NSString *language = NSOrthographyDominantLanguageForFlags(more[i] << 27);
+        if (!name || !language)
+            continue;
+        [map setObject:[NSArray arrayWithObject:language] forKey:name];
+        [order insertObject:name atIndex:i == 0 ? 0 : [order count]];
+    }
+    return order;
+}
+
+- (NSDictionary *)languageMap
+{
+    NSMutableDictionary *map = [NSMutableDictionary dictionary];
+    [self pearScriptsAndLanguages:map];
+    return map;
+}
+
+- (NSArray *)allScripts
+{
+    return [self pearScriptsAndLanguages:[NSMutableDictionary dictionary]];
+}
+
+- (Class)classForCoder
+{
+    return [NSSimpleOrthography class];
+}
+
+- (void)encodeWithCoder:(NSCoder *)coder
+{
+    [coder encodeInt64:_orthographyFlags forKey:@"NSOrthographyFlags"];
+}
+
+- (id)initWithCoder:(NSCoder *)coder
+{
+    uint32_t flags = (uint32_t)[coder decodeInt64ForKey:@"NSOrthographyFlags"];
+    if (!flags)
+    {
+        [self release];
+        return nil;
+    }
+    return [self initWithFlags:flags];
+}
+
 @end
 
 @implementation NSComplexOrthography
@@ -223,6 +349,7 @@ typedef NS_OPTIONS(NSUInteger, NSOrthographyFlags) {
     {
         _dominantScript = [script copy];
         _languageMap = [map copy];
+        _orthographyFlags = NSOrthographyFlagsForDominantScriptAndLanguageMap(script, map);
     }
     return self;
 }

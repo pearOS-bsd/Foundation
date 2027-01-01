@@ -462,6 +462,36 @@ static void keyevents(void) {
     }
 }
 
+// orthographies: the ones that are only flags, and the ones with a language map
+@interface NSOrthography (PearFlags)
++ (id)orthographyWithFlags:(unsigned)flags;
+- (unsigned)orthographyFlags;
+@end
+
+static void describeOrthography(NSString *name, NSOrthography *o) {
+    NSData *data = [NSKeyedArchiver archivedDataWithRootObject:o requiringSecureCoding:YES error:NULL];
+    NSOrthography *back = [NSKeyedUnarchiver unarchivedObjectOfClass:[NSOrthography class] fromData:data error:NULL];
+    NSString *text = o.description;
+    NSMutableString *map = [NSMutableString string];
+    for (NSString *script in [o.languageMap.allKeys sortedArrayUsingSelector:@selector(compare:)])
+        [map appendFormat:@"%@=%@;", script, [o.languageMap[script] componentsJoinedByString:@","]];
+    line(name, [NSString stringWithFormat:@"%@ %@ %u %@ %@ %@ | %@ %d %d", NSStringFromClass([o class]),
+                NSStringFromClass([o classForCoder]), o.orthographyFlags, [text substringFromIndex:[text rangeOfString:@">"].location],
+                [o.allLanguages componentsJoinedByString:@","], map, NSStringFromClass([back class]), [back isEqual:o],
+                o.orthographyFlags ? o.hash == o.orthographyFlags : 1]);
+}
+
+static void orthographies(void) {
+    Class simple = NSClassFromString(@"NSSimpleOrthography");
+    unsigned flags[] = {0x08000000, 0x30000001, 0x30000102, 0x42c00103, 0x38000000, 0x30000000, 0x5a8c6302};
+    for (int i = 0; i < 7; i++)
+        describeOrthography([NSString stringWithFormat:@"flags%x", flags[i]], [simple orthographyWithFlags:flags[i]]);
+    describeOrthography(@"three", [NSOrthography orthographyWithDominantScript:@"Latn" languageMap:@{@"Latn": @[@"en", @"fr", @"de"]}]);
+    describeOrthography(@"two", [NSOrthography orthographyWithDominantScript:@"Latn" languageMap:@{@"Latn": @[@"en", @"fr"]}]);
+    describeOrthography(@"scripts", [NSOrthography orthographyWithDominantScript:@"Latn" languageMap:@{@"Latn": @[@"en"], @"Grek": @[@"el"], @"Cyrl": @[@"ru"]}]);
+    describeOrthography(@"default", [NSOrthography defaultOrthographyForLanguage:@"ru"]);
+}
+
 // extension discovery: an extension point nothing provides
 @interface NSExtension : NSObject
 + (id)beginMatchingExtensionsWithAttributes:(NSDictionary *)attributes completion:(void (^)(NSArray *, NSError *))completion;
@@ -792,7 +822,7 @@ int main(int argc, char **argv) {
     static const struct { const char *name; void (*run)(void); } sections[] = {
         {"strings", strings}, {"paths", paths}, {"numbers", numbers}, {"collections", collections}, {"errors", errors},
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
-        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents},
+        {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
         {"categories", categories}, {"orthography", orthography}, {"xpccoder", xpccoder},
     };
