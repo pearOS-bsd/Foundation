@@ -5,6 +5,7 @@
 #import <Foundation/Foundation.h>
 #include <objc/runtime.h>
 #include <xpc/xpc.h>
+#include <unistd.h>
 
 @implementation NSString (PearPercentEscapes)
 - (NSString *)stringByRemovingPercentEscapes {
@@ -85,7 +86,7 @@
 @end
 
 @implementation NSXMLNode (PearData)
-- (NSData *)XMLData { return [self XMLDataWithOptions:0]; }
+- (NSData *)XMLData { return [[self XMLStringWithOptions:0] dataUsingEncoding:NSUTF8StringEncoding]; }
 @end
 
 static char delayKey, preregisteredKey;
@@ -102,7 +103,7 @@ static char delayKey, preregisteredKey;
 @end
 
 @implementation NSXPCListener (PearByUse)
-- (NSString *)serviceName { return _serviceName; }
+- (NSString *)serviceName { return _serviceName.length ? _serviceName : nil; }
 - (instancetype)initWithServiceName:(NSString *)name { return [self initWithMachServiceName:name]; }
 @end
 
@@ -114,4 +115,59 @@ static char delayKey, preregisteredKey;
 - (instancetype)initWithEndpoint:(NSXPCListenerEndpoint *)endpoint { return [self initWithListenerEndpoint:endpoint]; }
 + (void)beginTransaction { xpc_transaction_begin(); }
 + (void)endTransaction { xpc_transaction_end(); }
+@end
+
+// private, and answers nothing (type v24@0:8d16): it returns when the operation finishes or the time is over
+@implementation NSOperation (PearTimeout)
+- (void)waitUntilFinishedOrTimeout:(NSTimeInterval)timeout {
+    NSDate *end = [NSDate dateWithTimeIntervalSinceNow:timeout];
+    while (!self.finished && end.timeIntervalSinceNow > 0) usleep(1000);
+}
+@end
+
+// the content type is the attribute set's: without a set there is none, also after setting one (as macOS)
+static char attributeSetKey;
+
+@implementation NSUserActivity (PearAttributes)
+- (id)contentAttributeSet { return objc_getAssociatedObject(self, &attributeSetKey); }
+- (void)setContentAttributeSet:(id)set {
+    objc_setAssociatedObject(self, &attributeSetKey, set, OBJC_ASSOCIATION_RETAIN);
+}
+- (NSString *)contentType { return [[self contentAttributeSet] valueForKey:@"contentType"]; }
+- (void)setContentType:(NSString *)type { [[self contentAttributeSet] setValue:type forKey:@"contentType"]; }
+@end
+
+// types as macOS 26.7.2: Q and i.  The preferred architecture is the machine's when the executable has it, 0 without one
+@implementation NSBundle (PearByUse)
+- (unsigned long long)versionNumber {
+    CFBundleRef bundle = CFBundleCreate(NULL, (CFURLRef)self.bundleURL);
+    if (!bundle) return 0;
+    UInt32 version = CFBundleGetVersionNumber(bundle);
+    CFRelease(bundle);
+    return version;
+}
+- (int)_preferredExecutableArchitecture {
+#if defined(__arm64__)
+    int native = 0x0100000c;
+#else
+    int native = 0x01000007;
+#endif
+    return [self.executableArchitectures containsObject:@(native)] ? native : 0;
+}
+@end
+
+static char userInfoKey;
+
+@implementation NSItemProvider (PearUserInfo)
+- (NSDictionary *)userInfo { return objc_getAssociatedObject(self, &userInfoKey); }
+- (void)setUserInfo:(NSDictionary *)info { objc_setAssociatedObject(self, &userInfoKey, info, OBJC_ASSOCIATION_COPY); }
+@end
+
+@implementation NSString (PearItemProviderTypes)
+- (NSArray *)writableTypeIdentifiersForItemProvider { return [[self class] writableTypeIdentifiersForItemProvider]; }
+@end
+
+// the formatter codes itself already (NSFormatter's and its own keys)
+@implementation NSPersonNameComponentsFormatter (PearSecureCoding)
++ (BOOL)supportsSecureCoding { return YES; }
 @end

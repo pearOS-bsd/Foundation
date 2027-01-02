@@ -632,7 +632,7 @@ func names() {
     }()
     line("fh:", try! fh.offset(), try! fh.readToEnd()?.count as Any, try! fh.readToEnd() as Any, try! fh.seekToEnd(), try! fh.offset())
     try! fh.close()
-    do { _ = try fh.offset() } catch { line("fhe:", error) }
+    do { _ = try fh.offset() } catch { line("fhe:", (error as NSError).domain) }
 
     line("idx:", IndexSet(integersIn: RangeSet([1..<3, 7..<9]))?.map { $0 } as Any)
     line("idx2:", IndexSet(integersIn: RangeSet([-3 ..< 2]))?.map { $0 } as Any)
@@ -661,6 +661,7 @@ func names() {
             line("ml:", loc, m.formatted(.measurement(width: w).locale(l)), "|", m.formatted(.measurement(width: w, usage: .road).locale(l)), "|", m.formatted(.measurement(width: w, usage: .asProvided).locale(l)), "|", m.formatted(.measurement(width: w, usage: .person).locale(l)))
         }
         let temp = Measurement(value: 21.25, unit: UnitTemperature.celsius)
+        line("mtf:", loc, Measurement(value: -3.456, unit: UnitTemperature.fahrenheit).formatted(.measurement().locale(l)), "|", Measurement(value: 100, unit: UnitTemperature.celsius).formatted(.measurement(usage: .person).locale(l)))
         line("mt:", loc, temp.formatted(.measurement().locale(l)), "|", temp.formatted(.measurement(usage: .weather, hidesScaleName: true).locale(l)), "|", temp.formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(2))).locale(l)))
         let e = Measurement(value: 900, unit: UnitEnergy.kilojoules)
         line("me:", loc, e.formatted(.measurement(width: .abbreviated).locale(l)), "|", e.formatted(.measurement(width: .wide, usage: .workout).locale(l)), "|", e.formatted(.measurement(width: .wide, usage: .food).locale(l)))

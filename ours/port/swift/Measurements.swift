@@ -123,14 +123,14 @@ extension Measurement where UnitType: Dimension {
             if measurement.unit is UnitAcceleration && symbol == "g" { name = "g-force" }
             var usage = self.usage?.usage ?? "default"
             let number = numberFormatStyle.map { " " + $0.collection.skeleton } ?? ""
-            if _hidesScaleName, let unit = measurement.unit as? UnitTemperature {
-                // the preferred scale of the locale, then ICU's unit without a scale
+            if let unit = measurement.unit as? UnitTemperature, _hidesScaleName || usage != "asProvided" {
+                // a temperature goes to the locale's scale for the usage and keeps its digits
                 var degrees = Measurement<UnitTemperature>(value: value, unit: unit)
                 if usage != "asProvided" {
                     degrees = degrees.converted(to: UnitTemperature(forLocale: locale, usage: MeasurementFormatUnitUsage<UnitTemperature>(usage)))
                 }
                 value = degrees.value
-                name = "generic-temperature"
+                name = _hidesScaleName ? "generic-temperature" : _icuUnits[degrees.unit.symbol]
                 usage = "asProvided"
             }
             guard let name else {

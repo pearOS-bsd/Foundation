@@ -484,18 +484,24 @@ extension NSLocale : _HasCustomAnyHashableRepresentation {
 }
 
 extension Locale : Codable {
-    private enum CodingKeys : Int, CodingKey {
-        case identifier
+    // Modified for pearOS: "current" as macOS codes it (0 fixed, 1 current, 2 autoupdating)
+    private enum CodingKeys : String, CodingKey {
+        case identifier, current
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let identifier = try container.decode(String.self, forKey: .identifier)
-        self.init(identifier: identifier)
+        switch try container.decodeIfPresent(Int.self, forKey: .current) {
+        case 1: self = Locale.current
+        case 2: self = Locale.autoupdatingCurrent
+        default: self.init(identifier: identifier)
+        }
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.identifier, forKey: .identifier)
+        try container.encode(self == Locale.autoupdatingCurrent ? 2 : 0, forKey: .current)
     }
 }

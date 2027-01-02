@@ -5,6 +5,7 @@
 #include <objc/runtime.h>
 #import <objc/message.h>
 #import <Foundation/Foundation.h>
+extern NSString * const NSItemProviderOptionsIssueSandboxExtensionKey;
 #include <CoreFoundation/CoreFoundation.h>
 #include <dlfcn.h>
 #include <xpc/xpc.h>
@@ -1329,6 +1330,22 @@ static void leftovers(void) {
     }
 }
 
+// --- the log handler of programs that show their own console, constants programs import -----------------
+extern void _NSSetLogCStringFunction(void (*)(const char *, unsigned, BOOL));
+static void logHandler(const char *message, unsigned length, BOOL withSyslogBanner) {
+    line(@"nslog", [NSString stringWithFormat:@"[%s] %u %d", message, length, withSyslogBanner]);
+}
+static void logging(void) {
+    _NSSetLogCStringFunction(logHandler);
+    NSLog(@"hi %d %@", 5, @"é\n");
+    NSLog(@"x");
+    _NSSetLogCStringFunction(NULL);
+    S("added", NSMetadataQueryUpdateAddedItemsKey);
+    S("changed", NSMetadataQueryUpdateChangedItemsKey);
+    S("removed", NSMetadataQueryUpdateRemovedItemsKey);
+    S("sandbox", NSItemProviderOptionsIssueSandboxExtensionKey);
+}
+
 // --- methods by use (measure: selectors programs send to classes they import) ------------------------
 static void methodsByUse(void) {
     // NSString's pre-10.9 escapes
@@ -1394,6 +1411,9 @@ static void methodsByUse(void) {
     [q waitUntilAllOperationsAreFinished];
     I("currentOperationInside", inside);
     NSBlockOperation *never = [NSBlockOperation blockOperationWithBlock:^{}];
+    NSDate *waited = [NSDate date];
+    [(id)never waitUntilFinishedOrTimeout:0.2];
+    I("waitedTimeout", -waited.timeIntervalSinceNow >= 0.19);
     I("waitTimeout", [(id)never respondsToSelector:@selector(waitUntilFinishedOrTimeout:)]);
     NSBackgroundActivityScheduler *bg = [[[NSBackgroundActivityScheduler alloc] initWithIdentifier:@"org.pearos.parity"] autorelease];
     D("delayDefault", [[(id)bg valueForKey:@"delay"] doubleValue]);
@@ -1408,8 +1428,8 @@ static void methodsByUse(void) {
     S("contentTypeSet", [(id)ua contentType]);
     S("contentAttributeSet", [(id)ua contentAttributeSet]);
     // bundles, threads, file handles
-    I("versionNumber", (long long)[(id)[NSBundle bundleForClass:[NSString class]] versionNumber] > 0);
-    I("archNumber", [(id)[NSBundle mainBundle] performSelector:@selector(_preferredExecutableArchitecture)] != nil);
+    S("versionNumber", [[[NSBundle bundleForClass:[NSString class]] valueForKey:@"versionNumber"] description]);
+    S("archNumber", [[[NSBundle mainBundle] valueForKey:@"_preferredExecutableArchitecture"] description]);
     I("threadRunLoop", [(id)[NSThread currentThread] runLoop] == [NSRunLoop currentRunLoop]);
     NSFileHandle *fh = [(id)[NSFileHandle alloc] initWithFileDescriptor:dup(1)];
     I("handle", fh.fileDescriptor > 2);
@@ -1448,7 +1468,7 @@ int main(int argc, char **argv) {
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
         {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing}, {"timers", timers}, {"attributedPrivate", attributedPrivate},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
-        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents}, {"searchPaths", searchPaths}, {"observed", observed}, {"markdown", markdown}, {"leftovers", leftovers}, {"methodsByUse", methodsByUse},
+        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents}, {"searchPaths", searchPaths}, {"observed", observed}, {"markdown", markdown}, {"leftovers", leftovers}, {"methodsByUse", methodsByUse}, {"logging", logging},
     };
     for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {
         if (argc < 2) {
