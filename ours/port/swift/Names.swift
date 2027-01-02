@@ -311,7 +311,10 @@ extension PersonNameComponents {
     }
 }
 
-extension Date: Strideable {}
+extension Date: Strideable {
+    public func distance(to other: Date) -> TimeInterval { other.timeIntervalSinceReferenceDate - timeIntervalSinceReferenceDate }
+    public func advanced(by n: TimeInterval) -> Date { self + n }
+}
 
 // MARK: - Calendar, Locale
 

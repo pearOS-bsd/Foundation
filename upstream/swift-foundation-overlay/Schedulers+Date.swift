@@ -16,18 +16,6 @@
 @_exported import Foundation // Clang module
 import Combine
 
-// Date cannot conform to Strideable per rdar://35158274
-@available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
- extension Date /* : Strideable */ {
-    public typealias Stride = TimeInterval
-    
-    public func distance(to other: Date) -> TimeInterval {
-        return other.timeIntervalSinceReferenceDate - self.timeIntervalSinceReferenceDate
-    }
-    
-    public func advanced(by n: TimeInterval) -> Date {
-        return self + n
-    }
-}
+// Modified for pearOS: Date conforms to Strideable, as on macOS (ours/port/swift/Names.swift), also without Combine
 
 #endif /* !(os(iOS) && (arch(i386) || arch(arm)))  */
