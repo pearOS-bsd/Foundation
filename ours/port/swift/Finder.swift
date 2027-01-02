@@ -135,17 +135,24 @@ private func unumfClose(_ formatter: OpaquePointer)
 @_silgen_name("unumf_closeResult")
 private func unumfCloseResult(_ result: OpaquePointer)
 
-internal func _pearNumber(_ skeleton: String, _ locale: Locale, _ value: Double) -> String {
+internal func _pearNumberIfAble(_ skeleton: String, _ locale: Locale, _ value: Double) -> String? {
     var error: Int32 = 0
     let units = Array(skeleton.utf16)
-    guard let formatter = locale.identifier.withCString({ unumfOpen(units, Int32(units.count), $0, &error) }), error <= 0,
-          let result = unumfResult(&error) else { return String(value) }
-    defer { unumfClose(formatter); unumfCloseResult(result) }
+    guard let formatter = locale.identifier.withCString({ unumfOpen(units, Int32(units.count), $0, &error) }), error <= 0 else {
+        return nil
+    }
+    defer { unumfClose(formatter) }
+    guard let result = unumfResult(&error) else { return nil }
+    defer { unumfCloseResult(result) }
     unumfFormat(formatter, value, result, &error)
     var buffer = [UInt16](repeating: 0, count: 200)
     let length = unumfString(result, &buffer, 200, &error)
-    guard error <= 0, length >= 0 else { return String(value) }
+    guard error <= 0, length >= 0 else { return nil }
     return String(decoding: buffer[0..<Int(length)], as: UTF16.self)
+}
+
+internal func _pearNumber(_ skeleton: String, _ locale: Locale, _ value: Double) -> String {
+    _pearNumberIfAble(skeleton, locale, value) ?? String(value)
 }
 
 // MARK: - Date.ComponentsFormatStyle

@@ -70,6 +70,8 @@ extension String {
     public struct LocalizationValue: Equatable, ExpressibleByStringInterpolation {
         internal var key: String
         internal var arguments: [CVarArg]
+        /// What AttributedString(localized:) knows about each argument beyond its value.
+        internal var kinds: [_PearArgument] = []
 
         public init(_ value: String) {
             key = value
@@ -83,6 +85,7 @@ extension String {
         public init(stringInterpolation: StringInterpolation) {
             key = stringInterpolation.key
             arguments = stringInterpolation.arguments
+            kinds = stringInterpolation.kinds
         }
 
         public static func == (lhs: LocalizationValue, rhs: LocalizationValue) -> Bool {
@@ -92,6 +95,13 @@ extension String {
         public struct StringInterpolation: StringInterpolationProtocol {
             internal var key = ""
             internal var arguments: [CVarArg] = []
+            internal var kinds: [_PearArgument] = []
+
+            internal mutating func append(_ specifier: String, _ argument: CVarArg, _ kind: _PearArgument = .plain) {
+                key += specifier
+                arguments.append(argument)
+                kinds.append(kind)
+            }
 
             public init(literalCapacity: Int, interpolationCount: Int) {
                 key.reserveCapacity(literalCapacity + 2 * interpolationCount)
@@ -102,13 +112,11 @@ extension String {
             }
 
             public mutating func appendInterpolation(_ string: String) {
-                key += "%@"
-                arguments.append(string as NSString)
+                append("%@", string as NSString)
             }
 
             public mutating func appendInterpolation<T: _FormatSpecifiable>(_ value: T, specifier: String) {
-                key += specifier
-                arguments.append(value._arg)
+                append(specifier, value._arg, _PearArgument(number: value._arg))
             }
         }
     }

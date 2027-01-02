@@ -69,7 +69,7 @@ public struct LocalizedStringResource: Equatable, Codable, CustomLocalizedString
         lhs.key == rhs.key && lhs.defaultValue == rhs.defaultValue && lhs.table == rhs.table && lhs.locale == rhs.locale
     }
 
-    fileprivate var _bundleObject: Bundle {
+    internal var _bundleObject: Bundle {
         switch _bundle {
         case .main: return Bundle.main
         case .forClass(let cls): return Bundle(for: cls)
@@ -98,6 +98,10 @@ extension String {
 extension AttributedString {
     @_disfavoredOverload
     public init(localized resource: LocalizedStringResource) {
-        self.init(resource._localized)
+        self.init(localized: resource.key, value: resource.defaultValue, resource: resource)
+    }
+
+    public init<S: AttributeScope>(localized resource: LocalizedStringResource, including scope: KeyPath<AttributeScopes, S.Type>) {
+        self.init(localized: resource)
     }
 }

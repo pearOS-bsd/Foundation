@@ -540,7 +540,10 @@ public struct URL : ReferenceConvertible, Equatable {
     ///
     /// Returns `nil` if a `URL` cannot be formed with the string (for example, if the string contains characters that are illegal in a URL, or is an empty string).
     public init?(string: __shared String) {
-        guard !string.isEmpty, let inner = NSURL(string: string) else { return nil }
+        // Modified for pearOS: as macOS for programs linked on or after 14, what a URL may not contain is encoded
+        guard !string.isEmpty, let inner = NSURL(string: string)
+            ?? (_pearProgramSDK() >= 0x000e_0000 ? URL._pearEncoded(string).flatMap { NSURL(string: $0) } : nil)
+        else { return nil }
         _url = URL._converted(from: inner)
     }
     
@@ -1240,3 +1243,7 @@ extension URL : _ExpressibleByFileReferenceLiteral {
 }
 
 public typealias _FileReferenceLiteralType = URL
+
+// Modified for pearOS
+@_silgen_name("dyld_get_program_sdk_version")
+private func _pearProgramSDK() -> UInt32

@@ -142,7 +142,8 @@ def swift_overlay(out, sdk, incremental, combine, deps):
                      if f.endswith(".swift") and (combine or not f.startswith(COMBINE)))
     # Foundation newer than 5.3: declarations of swift-foundation and pearOS's own
     for extra in (FOUNDATION_SWIFT, os.path.join(PORT, "swift")):
-        sources += swift_sources(extra)
+        # swift-foundation's stand-in for Measurement.FormatStyle: ours/port/swift has the whole style
+        sources += [f for f in swift_sources(extra) if not f.endswith("Measurement+FormatStyle+Stub.swift")]
     rope, ropedir = rope_module(out, sdk, incremental)
     shims = os.path.join(OVERLAY, "shims")
     target = ["-arch", "x86_64", "-mmacosx-version-min=13.0"]

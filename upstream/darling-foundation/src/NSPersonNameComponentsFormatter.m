@@ -233,6 +233,8 @@ static NSString *stripDots(NSString *t)
     NSMutableArray *tokens = [NSMutableArray array];
     for (NSString *t in [text componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]])
         if ([t length]) [tokens addObject:t];
+    // Modified for pearOS: as macOS, a name of one word is a family name
+    if ([tokens count] == 1) { result.familyName = [tokens objectAtIndex:0]; return result; }
     NSString *familyFirst = nil; // "Family, Given" form: the token before the first comma
     for (NSUInteger i = 0; i + 1 < [tokens count]; i++) {
         if ([[tokens objectAtIndex:i] hasSuffix:@","] && !(i > 0 && [suffixes() containsObject:stripDots([tokens objectAtIndex:i])])) {
