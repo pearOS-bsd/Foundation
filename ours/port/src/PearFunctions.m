@@ -209,3 +209,10 @@ NSString *const NSInflectionReferentConceptAttributeName = @"NSInflectionReferen
 NSString *const NSLocalizedNumberFormatAttributeName = @"NSLocalizedNumberFormat";
 NSString *const NSInflectionRuleAttributeName = @"NSInflect";
 NSString *const NSMorphologyAttributeName = @"NSMorphology";
+
+// --- constants (values read on macOS 26.7.2) -------------------------------------------------------------------------
+
+NSString *const NSMetadataQueryUpdateAddedItemsKey = @"kMDQueryUpdateAddedItems";
+NSString *const NSMetadataQueryUpdateChangedItemsKey = @"kMDQueryUpdateChangedItems";
+NSString *const NSMetadataQueryUpdateRemovedItemsKey = @"kMDQueryUpdateRemovedItems";
+NSString *const NSItemProviderOptionsIssueSandboxExtensionKey = @"NSItemProviderOptionsIssueSandboxExtension";

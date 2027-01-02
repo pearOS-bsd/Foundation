@@ -16,8 +16,21 @@ typedef void (*CFLogFunc)(int32_t lev, const char *message, size_t length, char 
 
 CF_EXPORT void _CFLogvEx(CFLogFunc logit, CFStringRef (*copyDescFunc)(void *, const void *), CFDictionaryRef formatOptions, int32_t lev, CFStringRef format, va_list args);
 
+// Modified for pearOS: _NSSetLogCStringFunction, as macOS: with a handler set nothing goes to stderr; it gets the
+// message as it is (no newline added), its length and YES.
+static void (*__NSLogHandler)(const char *, unsigned, BOOL);
+
+void _NSSetLogCStringFunction(void (*handler)(const char *, unsigned, BOOL))
+{
+    __NSLogHandler = handler;
+}
+
 static void __NSLogCString(int32_t lev, const char *message, size_t length, char withBanner)
 {
+    if (__NSLogHandler) {
+        __NSLogHandler(message, (unsigned)length, YES);
+        return;
+    }
     int millis = 0;
     time_t now;
     struct tm *timeinfo;
