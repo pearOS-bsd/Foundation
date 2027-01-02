@@ -477,7 +477,20 @@ _completionBlock = nil;
                     pthread_mutex_unlock(&_NSOperationLock);
                     [_operation didChangeValueForKey:@"isExecuting"];
                 }
-                [_operation main];
+                // Modified for pearOS: +[NSOperation currentOperation] names the operation whose -main runs
+                NSMutableDictionary *thread = [[NSThread currentThread] threadDictionary];
+                id previous = [[thread objectForKey:@"_NSCurrentOperation"] retain];
+                [thread setObject:_operation forKey:@"_NSCurrentOperation"];
+                @try
+                {
+                    [_operation main];
+                }
+                @finally
+                {
+                    if (previous) [thread setObject:previous forKey:@"_NSCurrentOperation"];
+                    else [thread removeObjectForKey:@"_NSCurrentOperation"];
+                    [previous release];
+                }
             }
             @finally
             {
@@ -859,6 +872,12 @@ static char NSOperationNameKey;
 }
 
 /** methods */
+
+// Modified for pearOS: as macOS
++ (NSOperation *)currentOperation
+{
+    return [[[NSThread currentThread] threadDictionary] objectForKey:@"_NSCurrentOperation"];
+}
 
 - (void)start
 {

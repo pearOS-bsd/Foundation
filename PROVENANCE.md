@@ -21,12 +21,14 @@ Also changed (the wire form macOS 26's services accept: bplist17, plain method s
 
 Also changed (argument types of NSInvocation read through public accessors): `NSXPCSerializationObjC.m`, `NSKeyedPortCoder.m`, `NSUnkeyedPortCoder.m`.
 
+Also changed (`_NSSetLogCStringFunction`: a handler takes NSLog's messages in place of stderr): `NSLog.m`.  `+[NSOperation currentOperation]`: `NSOperation.m`.  A one word name is a family name: `NSPersonNameComponentsFormatter.m`.
+
 ## upstream/swift-foundation-overlay
 | origin | tag, commit | licence |
 |---|---|---|
 | github.com/swiftlang/swift `stdlib/public/Darwin/Foundation` and its `stdlib/public/SwiftShims` headers (the last published Foundation overlay) | swift-5.3.3-RELEASE, a51d2fefc70a41cf765853739c5037c182bdaad9 | Apache-2.0 with Runtime Library Exception (LICENSE.txt) |
 
-`NSValue.swift` is the output of `utils/gyb` on `NSValue.swift.gyb`.  Changes for today's SDK and standard library, each
+`URL.swift` (`init(string:)` percent-encodes for programs linked on or after macOS 14).  `NSValue.swift` is the output of `utils/gyb` on `NSValue.swift.gyb`.  Changes for today's SDK and standard library, each
 marked "Modified for pearOS": CoreFoundation imported instead of CoreGraphics; NSUInteger arguments converted (the headers
 compiled as this module's own give UInt); `String(_cocoaString:)` declared by its symbol name (SPI today); empty
 dictionaries bridged without the uninitialized-capacity initializer; `DataThunks.m` without `swift/Runtime/Config.h`.

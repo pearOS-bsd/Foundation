@@ -1329,13 +1329,126 @@ static void leftovers(void) {
     }
 }
 
+// --- methods by use (measure: selectors programs send to classes they import) ------------------------
+static void methodsByUse(void) {
+    // NSString's pre-10.9 escapes
+    S("removeEscapes", [@"a%20b%C3%A9%2F%zz" stringByRemovingPercentEncoding]);
+    S("removePercentEscapes", [(id)@"a%20b%C3%A9%2F" stringByRemovingPercentEscapes]);
+    S("removePercentEscapesBad", [(id)@"a%zz" stringByRemovingPercentEscapes]);
+    S("addPercentEscapes", [(id)@"a b%é#[]?&=/:<>\"{}|\\^`~" stringByAddingPercentEscapes]);
+    // sort descriptors and index paths
+    id d = [(id)[NSSortDescriptor alloc] initWithKey:@"length"];
+    S("sortKey", ([NSString stringWithFormat:@"%@ %d %@", [d key], [d ascending], NSStringFromSelector([d selector])]));
+    id ip = [(id)[NSIndexPath class] performSelector:@selector(indexPath)];
+    I("indexPathLength", [ip length]);
+    // pointer array
+    NSPointerArray *pa = [NSPointerArray strongObjectsPointerArray];
+    [pa addPointer:@"a"]; [pa addPointer:NULL]; [pa addPointer:@"c"];
+    NSMutableArray *seen = [NSMutableArray array];
+    for (id o in (id)pa) [seen addObject:o ?: @"nil"];
+    S("pointerEnumeration", join(seen));
+    NSPointerArray *many = [NSPointerArray strongObjectsPointerArray];
+    for (int i = 0; i < 100; i++) [many addPointer:@(i)];
+    long sum = 0;
+    for (id o in (id)many) sum += [o integerValue];
+    I("pointerSum", sum);
+    // map and hash tables
+    NSMapTable *mt = [NSMapTable strongToStrongObjectsMapTable];
+    [mt setObject:@1 forKey:@"k"];
+    S("mapKeys", join([(id)mt allKeys]));
+    S("mapValues", join([(id)mt allValues]));
+    NSMapTable *copy = [(id)mt mutableCopy];
+    [copy setObject:@2 forKey:@"l"];
+    I("mapCopy", mt.count * 10 + copy.count);
+    [(id)copy removeAllItems];
+    I("mapRemoveAll", copy.count);
+    NSHashTable *ht = [NSHashTable hashTableWithOptions:NSPointerFunctionsStrongMemory];
+    [ht addObject:@"x"]; [ht addObject:@"y"];
+    NSHashTable *hc = [(id)ht mutableCopy];
+    [(id)hc removeItem:@"x"];
+    I("hashCopy", ht.count * 10 + hc.count);
+    [(id)hc removeAllItems];
+    I("hashRemoveAll", hc.count);
+    S("redactedNumber", [(id)@42 redactedDescription]);
+    S("redactedDouble", [(id)@1.5 redactedDescription]);
+    S("redactedError", [(id)[NSError errorWithDomain:@"d" code:3 userInfo:@{NSLocalizedDescriptionKey: @"secret", @"k": @"v", NSUnderlyingErrorKey: [NSError errorWithDomain:@"u" code:4 userInfo:nil]}] redactedDescription]);
+    I("translated", [(id)[NSProcessInfo processInfo] isTranslated]);
+    NSProcessInfo *pi = [NSProcessInfo processInfo];
+    NSArray *arguments = pi.arguments;
+    [(id)pi setArguments:@[@"one", @"two"]];
+    S("setArguments", join(pi.arguments));
+    [(id)pi setArguments:arguments];
+    NSScanner *sc = [NSScanner scannerWithString:@"12 34"];
+    [sc setCaseSensitive:YES];
+    int v = 0;
+    [sc scanInt:&v];
+    NSScanner *sc2 = [[sc copy] autorelease];
+    [sc2 scanInt:&v];
+    S("scannerCopy", ([NSString stringWithFormat:@"%@ %lu %lu %d %d", sc2.string, (unsigned long)sc.scanLocation, (unsigned long)sc2.scanLocation, sc2.caseSensitive, v]));
+    I("currentOperationOutside", [NSOperationQueue currentQueue] != nil && [(id)[NSOperation class] performSelector:@selector(currentOperation)] == nil);
+    __block int inside = 0;
+    NSBlockOperation *op = [[[NSBlockOperation alloc] init] autorelease];
+    [op addExecutionBlock:^{ inside = [(id)[NSOperation class] performSelector:@selector(currentOperation)] == op; }];
+    NSOperationQueue *q = [[[NSOperationQueue alloc] init] autorelease];
+    [q addOperation:op];
+    [q waitUntilAllOperationsAreFinished];
+    I("currentOperationInside", inside);
+    NSBlockOperation *never = [NSBlockOperation blockOperationWithBlock:^{}];
+    I("waitTimeout", [(id)never respondsToSelector:@selector(waitUntilFinishedOrTimeout:)]);
+    NSBackgroundActivityScheduler *bg = [[[NSBackgroundActivityScheduler alloc] initWithIdentifier:@"org.pearos.parity"] autorelease];
+    D("delayDefault", [[(id)bg valueForKey:@"delay"] doubleValue]);
+    [(id)bg setValue:@7.5 forKey:@"delay"];
+    D("delay", [[(id)bg valueForKey:@"delay"] doubleValue]);
+    I("preregistered", [(id)bg isPreregistered]);
+    [(id)bg setPreregistered:YES];
+    I("preregisteredSet", [(id)bg isPreregistered]);
+    NSUserActivity *ua = [[[NSUserActivity alloc] initWithActivityType:@"org.pearos.a"] autorelease];
+    S("contentType", [(id)ua contentType]);
+    [(id)ua setContentType:@"public.text"];
+    S("contentTypeSet", [(id)ua contentType]);
+    S("contentAttributeSet", [(id)ua contentAttributeSet]);
+    // bundles, threads, file handles
+    I("versionNumber", (long long)[(id)[NSBundle bundleForClass:[NSString class]] versionNumber] > 0);
+    I("archNumber", [(id)[NSBundle mainBundle] performSelector:@selector(_preferredExecutableArchitecture)] != nil);
+    I("threadRunLoop", [(id)[NSThread currentThread] runLoop] == [NSRunLoop currentRunLoop]);
+    NSFileHandle *fh = [(id)[NSFileHandle alloc] initWithFileDescriptor:dup(1)];
+    I("handle", fh.fileDescriptor > 2);
+    [fh closeFile];
+    // XML
+    NSXMLElement *el = [NSXMLElement elementWithName:@"a" stringValue:@"b"];
+    S("xmlData", [[[NSString alloc] initWithData:[(id)el XMLData] encoding:NSUTF8StringEncoding] autorelease]);
+    // listeners and connections
+    NSXPCListener *l = [NSXPCListener anonymousListener];
+    S("serviceName", [(id)l serviceName]);
+    I("interfaceVersion", [(id)[NSXPCInterface interfaceWithProtocol:@protocol(NSCopying)] version]);
+    NSXPCListener *named = [(id)[NSXPCListener alloc] initWithServiceName:@"org.pearos.parity.service"];
+    S("initWithServiceName", [(id)named serviceName]);
+    NSXPCConnection *c = [(id)[NSXPCConnection alloc] initWithEndpoint:l.endpoint];
+    I("initWithEndpoint", c != nil && c.serviceName == nil);
+    [c invalidate];
+    [(id)[NSXPCConnection class] beginTransaction];
+    [(id)[NSXPCConnection class] endTransaction];
+    I("transaction", 1);
+    // coding of what item providers and friends can be asked
+    I("itemProviderSecure", [[NSItemProvider class] conformsToProtocol:@protocol(NSSecureCoding)] * 10 + [[NSItemProvider class] conformsToProtocol:@protocol(NSCoding)]);
+    I("fileWrapperSecure", [[NSFileWrapper class] conformsToProtocol:@protocol(NSSecureCoding)]);
+    I("textResultSecure", [[NSTextCheckingResult class] conformsToProtocol:@protocol(NSSecureCoding)]);
+    I("descriptorSecure", [[NSAppleEventDescriptor class] conformsToProtocol:@protocol(NSSecureCoding)]);
+    I("extensionItemSecure", [[NSExtensionItem class] conformsToProtocol:@protocol(NSSecureCoding)]);
+    I("personFormatterSecure", [(id)[NSPersonNameComponentsFormatter class] respondsToSelector:@selector(supportsSecureCoding)] && [(id)[NSPersonNameComponentsFormatter class] supportsSecureCoding]);
+    NSItemProvider *ip2 = [[[NSItemProvider alloc] init] autorelease];
+    [(id)ip2 setUserInfo:@{@"a": @1}];
+    S("providerUserInfo", [[(id)ip2 userInfo] description]);
+    S("stringTypes", join([(id)@"s" writableTypeIdentifiersForItemProvider]));
+}
+
 int main(int argc, char **argv) {
     static const struct { const char *name; void (*run)(void); } sections[] = {
         {"strings", strings}, {"paths", paths}, {"numbers", numbers}, {"collections", collections}, {"errors", errors},
         {"attributed", attributed}, {"notifications", notifications}, {"kvc", kvc}, {"dates", dates},
         {"formatters", formatters}, {"predicates", predicates}, {"serialization", serialization}, {"files", files}, {"extensions", extensions}, {"connections", connections}, {"delegates", delegates}, {"keyevents", keyevents}, {"orthographies", orthographies}, {"textresults", textresults}, {"editing", editing}, {"timers", timers}, {"attributedPrivate", attributedPrivate},
         {"urls", urls}, {"formatted", formatted}, {"defaults", defaults}, {"concurrency", concurrency}, {"misc", misc},
-        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents}, {"searchPaths", searchPaths}, {"observed", observed}, {"markdown", markdown}, {"leftovers", leftovers},
+        {"categories", categories}, {"finderSymbols", finderSymbols}, {"orthography", orthography}, {"xpccoder", xpccoder}, {"documents", documents}, {"searchPaths", searchPaths}, {"observed", observed}, {"markdown", markdown}, {"leftovers", leftovers}, {"methodsByUse", methodsByUse},
     };
     for (unsigned i = 0; i < sizeof sections / sizeof *sections; i++) {
         if (argc < 2) {

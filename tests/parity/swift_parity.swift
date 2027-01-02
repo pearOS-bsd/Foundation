@@ -554,11 +554,145 @@ func sorted() -> JSONEncoder {
     return e
 }
 
-let sections: [String: () -> Void] = ["markdown": markdown, "predicates": predicates, "asynchronous": asynchronous, "formats": formats, "finder": finder, "applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
+// MARK: - API newer than the 5.3 overlay that programs import (ours/port/swift/Names, Localized, Measurements)
+
+private func localizedRuns(_ s: AttributedString) -> String {
+    s.runs.map { run in
+        var parts = [String(s[run.range].characters)]
+        if let language = run.languageIdentifier { parts.append("lang=\(language)") }
+        if let intent = run.inlinePresentationIntent { parts.append("intent=\(intent.rawValue)") }
+        if let number = run.localizedNumericArgument { parts.append("number=\(number)") }
+        if let index = run.replacementIndex { parts.append("index=\(index)") }
+        return parts.joined(separator: " ")
+    }.joined(separator: " | ")
+}
+
+private nonisolated(unsafe) var lineNumber = 0
+private func line(_ items: Any...) {
+    lineNumber += 1
+    print("\(lineNumber) " + items.map { "\($0)".replacingOccurrences(of: "\n", with: "\\n") }.joined(separator: " "))
+}
+
+@available(macOS 26, *)
+func names() {
+
+    line("fo:", AttributedString.FormattingOptions.applyReplacementIndexAttribute.rawValue)
+    line("io:", AttributedString.InterpolationOptions.insertAttributesWithoutMerging.rawValue)
+    let a: String.LocalizationValue = "n \(placeholder: .int) s \(placeholder: .object) d \(placeholder: .double) u \(placeholder: .uint) f \(placeholder: .float)"
+    line("ph:", String(localized: a))
+    var o = String.LocalizationOptions()
+    o.replacements = [5, "x" as NSString, 1.5, UInt(7), Float(2.5)]
+    line("phr:", String(localized: a, options: o))
+    for p in [String.LocalizationValue.Placeholder.int, .uint, .float, .double, .object] {
+        line("pj:", String(data: try! JSONEncoder().encode([p]), encoding: .utf8)!)
+    }
+    line("dv:", String(localized: "some.key", defaultValue: "Default \(3) value"))
+    var src = AttributedString("bold")
+    src.inlinePresentationIntent = .stronglyEmphasized
+    var outer = AttributedString(localized: "x \(src) y \(2)")
+    line("as:", localizedRuns(outer))
+    outer = AttributedString(localized: "x **\(src)** *\(src)* y")
+    line("as2:", localizedRuns(outer))
+    outer = AttributedString(localized: "x **\(src, options: .insertAttributesWithoutMerging)** y")
+    line("as3:", localizedRuns(outer))
+    outer = AttributedString(localized: "i \(7) j \("q")", options: .applyReplacementIndexAttribute)
+    line("as4:", localizedRuns(outer))
+    outer = AttributedString(localized: "k.k", defaultValue: "*d* \(1)")
+    line("as5:", localizedRuns(outer))
+    line("fmt:", String(localized: "p \(0.5, format: .percent) q \(12345, format: .number)"))
+
+    var pn = PersonNameComponents(namePrefix: "Dr.", givenName: "Ada", middleName: "B", familyName: "King", nameSuffix: "Jr.", nickname: "ad")
+    line("pn:", pn.formatted())
+    line("pn2:", pn)
+    pn = try! PersonNameComponents("Mr. John Quincy Adams Jr.")
+    line("pnp:", pn)
+    for s in ["", "Plato", "Smith, John", "毛泽东"] {
+        do { line("pnp:", s, try PersonNameComponents(s)) } catch { line("pne:", s, error) }
+    }
+
+    for s in ["http://a b/c d?q=1 2#f g", "http://exa%mple.com", "http://[::1]:x/", "", "http://ünï.com/ü", "a://b:99999999999/"] {
+        line("url:", s, URL(string: s, encodingInvalidCharacters: true)?.absoluteString ?? "nil", "|", URL(string: s, encodingInvalidCharacters: false)?.absoluteString ?? "nil")
+    }
+    var c = URLComponents(string: "http://%C3%BC.com/p")!
+    line("eh:", c.encodedHost ?? "nil", c.host ?? "nil", URL(string: "http://ünï.com:80/")!.absoluteString)
+    c.host = "a b.ü"
+    line("eh2:", c.encodedHost ?? "nil")
+    line("home:", URL.homeDirectory.absoluteString)
+    line("as:", URL.applicationSupportDirectory.absoluteString)
+    line("comp:", URL(filePath: "/a").appending(components: "b", "c d", "e/f").absoluteString)
+    line("comp2:", URL(string: "http://x.com/q")!.appending(components: "b", "c", directoryHint: .isDirectory).absoluteString)
+    line("urlf:", URL(string: "https://u:pw@www.example.com:8/a%20b/?q=1#f")!.formatted())
+    line("urlf2:", URL(filePath: "/tmp/a b/").formatted())
+    line("urlfor:", try! URL(for: .documentDirectory, in: .userDomainMask).absoluteString)
+    line("urlfor2:", try! URL(for: .cachesDirectory, in: .localDomainMask, appropriateFor: nil, create: false).absoluteString)
+
+    let fh: FileHandle = {
+        FileManager.default.createFile(atPath: "/tmp/pear-parity-handle", contents: Data("hello".utf8))
+        return FileHandle(forUpdatingAtPath: "/tmp/pear-parity-handle")!
+    }()
+    line("fh:", try! fh.offset(), try! fh.readToEnd()?.count as Any, try! fh.readToEnd() as Any, try! fh.seekToEnd(), try! fh.offset())
+    try! fh.close()
+    do { _ = try fh.offset() } catch { line("fhe:", error) }
+
+    line("idx:", IndexSet(integersIn: RangeSet([1..<3, 7..<9]))?.map { $0 } as Any)
+    line("idx2:", IndexSet(integersIn: RangeSet([-3 ..< 2]))?.map { $0 } as Any)
+
+    for id in ["en_US@rg=gbzzzz;calendar=buddhist", "zh-Hant-TW", "sr_Latn_RS", "de_DE_POSIX", "en-US-u-ca-gregory"] {
+        line("loc:", id, Locale.identifier(.icu, from: id), Locale.identifier(.bcp47, from: id), Locale.identifier(.cldr, from: id))
+        let l = Locale(identifier: id)
+        line("loc2:", l.identifier(.icu), l.identifier(.bcp47), l.identifier(.cldr))
+    }
+
+    let cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }()
+    let t = Date(timeIntervalSinceReferenceDate: 0) + 30 * 86400
+    line("dates:", Array(cal.dates(byAdding: .month, value: 1, startingAt: t).prefix(4)))
+    line("dates2:", Array(cal.dates(byAdding: .day, value: 2, startingAt: t, in: t ..< t + 7 * 86400)))
+    line("dates3:", Array(cal.dates(byAdding: .hour, value: 10, startingAt: t, wrappingComponents: true).prefix(4)))
+    line("stride:", t.distance(to: t + 5), t.advanced(by: 2), Array(stride(from: t, to: t + 3, by: 1)).count)
+
+    for (loc, v) in [("en_US", 1234.5), ("ro_RO", 0.3), ("en_GB", 100.0)] {
+        let l = Locale(identifier: loc)
+        let m = Measurement(value: v, unit: UnitLength.meters)
+        for w in [Measurement<UnitLength>.FormatStyle.UnitWidth.wide, .abbreviated, .narrow] {
+            line("ml:", loc, m.formatted(.measurement(width: w).locale(l)), "|", m.formatted(.measurement(width: w, usage: .road).locale(l)), "|", m.formatted(.measurement(width: w, usage: .asProvided).locale(l)), "|", m.formatted(.measurement(width: w, usage: .person).locale(l)))
+        }
+        let temp = Measurement(value: 21.25, unit: UnitTemperature.celsius)
+        line("mt:", loc, temp.formatted(.measurement().locale(l)), "|", temp.formatted(.measurement(usage: .weather, hidesScaleName: true).locale(l)), "|", temp.formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(2))).locale(l)))
+        let e = Measurement(value: 900, unit: UnitEnergy.kilojoules)
+        line("me:", loc, e.formatted(.measurement(width: .abbreviated).locale(l)), "|", e.formatted(.measurement(width: .wide, usage: .workout).locale(l)), "|", e.formatted(.measurement(width: .wide, usage: .food).locale(l)))
+        line("mo:", loc, Measurement(value: 80, unit: UnitMass.kilograms).formatted(.measurement(width: .abbreviated, usage: .personWeight).locale(l)),
+              Measurement(value: 2.5, unit: UnitSpeed.metersPerSecond).formatted(.measurement(width: .abbreviated).locale(l)),
+              Measurement(value: 2.5, unit: UnitDuration.hours).formatted(.measurement(width: .wide).locale(l)),
+              Measurement(value: 1500, unit: UnitInformationStorage.bytes).formatted(.measurement(width: .abbreviated).locale(l)))
+        line("tl:", UnitTemperature(forLocale: l, usage: .weather).symbol)
+    }
+    line("mdef:", Measurement(value: 5, unit: UnitLength.miles).formatted())
+    line("mnm:", Locale.current.identifier, Measurement(value: 5, unit: UnitMass.grams).formatted())
+    let st = Measurement<UnitLength>.FormatStyle(width: .wide, locale: Locale(identifier: "en_US"), usage: .road)
+    line("mcod:", String(data: try! JSONEncoder().encode(st), encoding: .utf8)!.count)
+
+    let names: [(String, Notification.Name)] = [("undo", UndoManager.DidUndoChangeMessage.name), ("redo", UndoManager.DidRedoChangeMessage.name),
+        ("open", UndoManager.DidOpenUndoGroupMessage.name), ("close", UndoManager.DidCloseUndoGroupMessage.name), ("will", UndoManager.WillCloseUndoGroupMessage.name)]
+    for (k, n) in names { line("um:", k, n.rawValue) }
+    MainActor.assumeIsolated {
+        let n = Notification(name: UndoManager.DidUndoChangeMessage.name, object: nil, userInfo: [NSUndoManagerGroupIsDiscardableKey: true])
+        line("um2:", UndoManager.DidUndoChangeMessage.makeMessage(n)?.groupIsDiscardable as Any)
+        line("um3:", UndoManager.DidUndoChangeMessage.makeMessage(Notification(name: n.name))?.groupIsDiscardable as Any)
+        let back = UndoManager.DidCloseUndoGroupMessage.makeNotification(.init(groupIsDiscardable: false))
+        line("um4:", back.name.rawValue, back.userInfo as Any)
+    }
+
+}
+
+let sections: [String: () -> Void] = ["names": { if #available(macOS 26, *) { names() } }, "markdown": markdown, "predicates": predicates, "asynchronous": asynchronous, "formats": formats, "finder": finder, "applications": applications, "strings": strings, "bridging": bridging, "values": values, "coding": coding,
                                       "system": system, "modern": modern,
                                       "attributed": attributed, "resources": resources]
 if CommandLine.arguments.count < 2 {
-    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications", "finder", "formats", "asynchronous", "predicates", "markdown"].joined(separator: " "))
+    print(["strings", "bridging", "values", "coding", "system", "modern", "attributed", "resources", "applications", "finder", "formats", "asynchronous", "predicates", "markdown", "names"].joined(separator: " "))
 } else {
     // where Foundation came from, on stderr as foundation_parity does
     let image = String(cString: class_getImageName(Bundle.self)!)
